@@ -1,8 +1,8 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Table, Button, Card, App, Space } from 'antd'
-import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
+import { Table, Button, Card, App, Space, Input } from 'antd'
+import { PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import type { Product } from '@/types/stock'
 import ProductFormModal from '@/components/stock/ProductFormModal'
@@ -14,6 +14,7 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+  const [search, setSearch] = useState('')
 
   const fetchProducts = async () => {
     setLoading(true)
@@ -116,26 +117,41 @@ export default function ProductsPage() {
     },
   ]
 
+  const keyword = search.trim().toLowerCase()
+  const filteredProducts = keyword
+    ? products.filter(p => p.name.toLowerCase().includes(keyword))
+    : products
+
   return (
     <div>
       <Card
         title="รายการสินค้า"
         extra={
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              setEditingProduct(null)
-              setModalOpen(true)
-            }}
-          >
-            เพิ่มสินค้า
-          </Button>
+          <Space>
+            <Input
+              allowClear
+              prefix={<SearchOutlined />}
+              placeholder="ค้นหาชื่อสินค้า"
+              style={{ width: 220 }}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setEditingProduct(null)
+                setModalOpen(true)
+              }}
+            >
+              เพิ่มสินค้า
+            </Button>
+          </Space>
         }
       >
         <Table
           columns={columns}
-          dataSource={products}
+          dataSource={filteredProducts}
           rowKey="id"
           loading={loading}
           size="small"

@@ -1,8 +1,8 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Table, Button, Card, App, Space, Tag, DatePicker } from 'antd'
-import { PlusOutlined, DeleteOutlined, CheckCircleOutlined } from '@ant-design/icons'
+import { Table, Button, Card, App, Space, Tag, DatePicker, Input, Select } from 'antd'
+import { PlusOutlined, DeleteOutlined, CheckCircleOutlined, SearchOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import type { StockOut } from '@/types/stock'
 import StockOutFormModal from '@/components/stock/StockOutFormModal'
@@ -16,6 +16,9 @@ export default function StockExportPage() {
   const [loading, setLoading] = useState(false)
   const [modalOpen, setModalOpen] = useState(false)
   const [filterDateRange, setFilterDateRange] = useState<[dayjs.Dayjs, dayjs.Dayjs] | null>(null)
+  const [search, setSearch] = useState('')
+  const [deliveryFilter, setDeliveryFilter] = useState<'delivered' | 'pending' | undefined>()
+  const [invoiceFilter, setInvoiceFilter] = useState<'invoiced' | 'none' | undefined>()
 
   const fetchStockOuts = useCallback(async () => {
     setLoading(true)
@@ -172,6 +175,18 @@ export default function StockExportPage() {
     },
   ]
 
+  // ค้นหา/กรองฝั่ง client — ช่วงวันที่ยังกรองที่ API เหมือนเดิม
+  const keyword = search.trim().toLowerCase()
+  const filteredStockOuts = stockOuts.filter((so) => {
+    if (keyword) {
+      const haystack = `${so.product?.name ?? ''} ${so.buyer?.name ?? ''} ${so.note ?? ''}`.toLowerCase()
+      if (!haystack.includes(keyword)) return false
+    }
+    if (deliveryFilter && so.isDelivered !== (deliveryFilter === 'delivered')) return false
+    if (invoiceFilter && !!so.invoiceId !== (invoiceFilter === 'invoiced')) return false
+    return true
+  })
+
   return (
     <div>
       <Card
@@ -189,10 +204,42 @@ export default function StockExportPage() {
             placeholder={['วันที่เริ่ม', 'วันที่สิ้นสุด']}
             onChange={(dates) => setFilterDateRange(dates as [dayjs.Dayjs, dayjs.Dayjs] | null)}
           />
+          <Input
+            allowClear
+            prefix={<SearchOutlined />}
+            placeholder="ค้นหาสินค้า/ผู้ซื้อ/หมายเหตุ"
+            style={{ width: 240 }}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <Select
+            id="stock-export-delivery-filter"
+            allowClear
+            placeholder="สถานะจัดส่ง"
+            style={{ width: 160 }}
+            value={deliveryFilter}
+            onChange={setDeliveryFilter}
+            options={[
+              { value: 'pending', label: 'ยังไม่ได้รับ' },
+              { value: 'delivered', label: 'ได้รับแล้ว' },
+            ]}
+          />
+          <Select
+            id="stock-export-invoice-filter"
+            allowClear
+            placeholder="ใบเสร็จ"
+            style={{ width: 160 }}
+            value={invoiceFilter}
+            onChange={setInvoiceFilter}
+            options={[
+              { value: 'none', label: 'ยังไม่ออก' },
+              { value: 'invoiced', label: 'ออกใบเสร็จแล้ว' },
+            ]}
+          />
         </Space>
         <Table
           columns={columns}
-          dataSource={stockOuts}
+          dataSource={filteredStockOuts}
           rowKey="id"
           loading={loading}
           size="small"
