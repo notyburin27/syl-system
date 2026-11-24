@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Card, Statistic, Row, Col, Table, DatePicker, App } from 'antd'
+import { Card, Statistic, Row, Col, Table, DatePicker, App, ConfigProvider } from 'antd'
 import {
   ShoppingOutlined,
   DollarOutlined,
@@ -102,9 +102,11 @@ export default function StockDashboardPage() {
     <div>
       <h2 style={{ marginBottom: 16 }}>ภาพรวมคลังสินค้า</h2>
 
-      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-        <Col flex="1 1 200px">
-          <Card>
+      {/* การ์ดสรุปแบบกะทัดรัด — ตัวเลขเล็กลงให้ "บาท" ไม่ตกบรรทัด */}
+      <ConfigProvider theme={{ components: { Statistic: { contentFontSize: 18, titleFontSize: 13 } } }}>
+      <Row gutter={[12, 12]} style={{ marginBottom: 24 }}>
+        <Col flex="1 1 160px">
+          <Card size="small" style={{ height: '100%' }}>
             <Statistic
               title="จำนวนสินค้า"
               value={summary?.productCount ?? 0}
@@ -113,8 +115,8 @@ export default function StockDashboardPage() {
             />
           </Card>
         </Col>
-        <Col flex="1 1 200px">
-          <Card>
+        <Col flex="1 1 160px">
+          <Card size="small" style={{ height: '100%' }}>
             <Statistic
               title="มูลค่าสต๊อกคงค้าง (ราคาทุน)"
               value={summary?.stockValue ?? 0}
@@ -124,8 +126,8 @@ export default function StockDashboardPage() {
             />
           </Card>
         </Col>
-        <Col flex="1 1 200px">
-          <Card>
+        <Col flex="1 1 160px">
+          <Card size="small" style={{ height: '100%' }}>
             <Statistic
               title="ยอดขายเดือนนี้"
               value={summary?.revenue ?? 0}
@@ -136,8 +138,8 @@ export default function StockDashboardPage() {
             />
           </Card>
         </Col>
-        <Col flex="1 1 200px">
-          <Card>
+        <Col flex="1 1 160px">
+          <Card size="small" style={{ height: '100%' }}>
             <Statistic
               title="กำไรเดือนนี้"
               value={summary?.profit ?? 0}
@@ -148,8 +150,8 @@ export default function StockDashboardPage() {
             />
           </Card>
         </Col>
-        <Col flex="1 1 200px">
-          <Card>
+        <Col flex="1 1 160px">
+          <Card size="small" style={{ height: '100%' }}>
             <Statistic
               title="กำไรข้าว"
               value={riceProfit}
@@ -160,8 +162,8 @@ export default function StockDashboardPage() {
             />
           </Card>
         </Col>
-        <Col flex="1 1 200px">
-          <Card>
+        <Col flex="1 1 160px">
+          <Card size="small" style={{ height: '100%' }}>
             <Statistic
               title="กำไรสินค้าอื่น"
               value={otherProfit}
@@ -172,8 +174,8 @@ export default function StockDashboardPage() {
             />
           </Card>
         </Col>
-        <Col flex="1 1 200px">
-          <Card>
+        <Col flex="1 1 160px">
+          <Card size="small" style={{ height: '100%' }}>
             <Statistic
               title="ยอดค้างชำระรวม"
               value={summary?.totalOutstanding ?? 0}
@@ -185,6 +187,7 @@ export default function StockDashboardPage() {
           </Card>
         </Col>
       </Row>
+      </ConfigProvider>
 
       <Card
         title="สรุปกำไรรายเดือน"
