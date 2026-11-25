@@ -15,6 +15,7 @@ enum Role {
   SENIOR_STAFF
   STAFF
   INSURANCE // ฝ่ายประกัน — เห็นเฉพาะเมนูต่ออายุรถ
+  LINE_VIEWER // ดูรูป LINE — เห็นเฉพาะเมนูรูปภาพ LINE
 }
 
 model AuthUser {

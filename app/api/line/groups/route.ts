@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { lineGroupFilter } from "@/lib/line/hiddenGroups"
 
 export async function GET() {
   const session = await auth()
@@ -9,7 +10,10 @@ export async function GET() {
   }
 
   try {
+    const groupId = lineGroupFilter(session.user.role, null)
+    if (groupId === null) return NextResponse.json([])
     const rows = await prisma.lineImage.findMany({
+      where: groupId === undefined ? undefined : { groupId },
       distinct: ["groupId"],
       select: { groupId: true, groupName: true },
       orderBy: { groupName: "asc" },

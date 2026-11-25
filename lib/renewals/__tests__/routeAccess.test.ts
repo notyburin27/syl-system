@@ -50,3 +50,15 @@ test('role แปลก / ขอบเขต path', () => {
   assert.deepEqual(renewalRouteDecision('SENIOR_STAFF', '/api/renewals/x'), forbidden)
   assert.deepEqual(renewalRouteDecision('INSURANCE', '/api/renewalsx'), forbidden)
 })
+
+test('LINE_VIEWER: เข้าได้เฉพาะ /line-images และ /api/line', () => {
+  for (const p of ['/line-images', '/api/line/images', '/api/line/groups', '/api/line/image-proxy', '/api/auth/session']) {
+    assert.deepEqual(renewalRouteDecision('LINE_VIEWER', p), allow, p)
+  }
+  for (const p of ['/', '/jobs', '/work-orders', '/renewals', '/admin/users', '/line-imagesx']) {
+    assert.deepEqual(renewalRouteDecision('LINE_VIEWER', p), redirect('/line-images'), p)
+  }
+  for (const p of ['/api/jobs', '/api/users', '/api/renewals/dashboard', '/api/linex']) {
+    assert.deepEqual(renewalRouteDecision('LINE_VIEWER', p), forbidden, p)
+  }
+})

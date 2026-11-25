@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { lineGroupFilter } from "@/lib/line/hiddenGroups"
 
 export async function GET(req: NextRequest) {
   const session = await auth()
@@ -14,7 +15,8 @@ export async function GET(req: NextRequest) {
     const dateFrom = searchParams.get("dateFrom") // YYYY-MM-DD (range start)
     const dateTo = searchParams.get("dateTo")     // YYYY-MM-DD (range end)
     const sender = searchParams.get("sender")     // senderId
-    const group = searchParams.get("group")       // groupId
+    const groupId = lineGroupFilter(session.user.role, searchParams.get("group")) // groupId
+    if (groupId === null) return NextResponse.json([])
 
     const where: Record<string, unknown> = {}
 
@@ -33,8 +35,8 @@ export async function GET(req: NextRequest) {
       where.senderId = sender
     }
 
-    if (group) {
-      where.groupId = group
+    if (groupId !== undefined) {
+      where.groupId = groupId
     }
 
     const images = await prisma.lineImage.findMany({

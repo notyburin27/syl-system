@@ -9,7 +9,7 @@ import dayjs from 'dayjs'
 interface User {
   id: string
   username: string
-  role: 'ADMIN' | 'MANAGER' | 'SENIOR_STAFF' | 'STAFF' | 'INSURANCE'
+  role: 'ADMIN' | 'MANAGER' | 'SENIOR_STAFF' | 'STAFF' | 'INSURANCE' | 'LINE_VIEWER'
   name: string | null
   createdAt: string
 }
@@ -153,13 +153,14 @@ export default function UsersManagementPage() {
       title: 'สิทธิ์',
       dataIndex: 'role',
       key: 'role',
-      render: (role: 'ADMIN' | 'MANAGER' | 'SENIOR_STAFF' | 'STAFF' | 'INSURANCE') => {
+      render: (role: 'ADMIN' | 'MANAGER' | 'SENIOR_STAFF' | 'STAFF' | 'INSURANCE' | 'LINE_VIEWER') => {
         const colors = {
           ADMIN: '#1890ff',
           MANAGER: '#722ed1',
           SENIOR_STAFF: '#13c2c2',
           STAFF: '#52c41a',
           INSURANCE: '#d48806',
+          LINE_VIEWER: '#08979c',
         }
         const labels = {
           ADMIN: 'ADMIN',
@@ -167,6 +168,7 @@ export default function UsersManagementPage() {
           SENIOR_STAFF: 'SENIOR STAFF',
           STAFF: 'STAFF',
           INSURANCE: 'ฝ่ายประกัน',
+          LINE_VIEWER: 'ดูรูป LINE',
         }
         return <span style={{ color: colors[role] }}>{labels[role]}</span>
       },
@@ -291,6 +293,7 @@ export default function UsersManagementPage() {
             <Select>
               <Select.Option value="STAFF">STAFF</Select.Option>
               <Select.Option value="INSURANCE">ฝ่ายประกัน</Select.Option>
+              <Select.Option value="LINE_VIEWER">ดูรูป LINE</Select.Option>
               <Select.Option value="SENIOR_STAFF">SENIOR STAFF</Select.Option>
               <Select.Option value="MANAGER">MANAGER</Select.Option>
               <Select.Option value="ADMIN">ADMIN</Select.Option>
@@ -342,6 +345,7 @@ export default function UsersManagementPage() {
             <Select>
               <Select.Option value="STAFF">STAFF</Select.Option>
               <Select.Option value="INSURANCE">ฝ่ายประกัน</Select.Option>
+              <Select.Option value="LINE_VIEWER">ดูรูป LINE</Select.Option>
               <Select.Option value="SENIOR_STAFF">SENIOR STAFF</Select.Option>
               <Select.Option value="MANAGER">MANAGER</Select.Option>
               <Select.Option value="ADMIN">ADMIN</Select.Option>

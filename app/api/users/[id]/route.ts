@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 const updateUserSchema = z.object({
   name: z.string().optional(),
-  role: z.enum(['ADMIN', 'MANAGER', 'SENIOR_STAFF', 'STAFF', 'INSURANCE']).optional(),
+  role: z.enum(['ADMIN', 'MANAGER', 'SENIOR_STAFF', 'STAFF', 'INSURANCE', 'LINE_VIEWER']).optional(),
 })
 
 const changePasswordSchema = z.object({
