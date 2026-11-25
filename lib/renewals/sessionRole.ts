@@ -1,11 +1,12 @@
 import { getToken } from 'next-auth/jwt'
+import { isRestrictedRole } from './routeAccess'
 
 const SESSION_COOKIES = ['authjs.session-token', '__Secure-authjs.session-token'] as const
 
 /**
  * ถอด role จาก session cookie "ทุกชื่อ" ที่ client ส่งมา (ไม่ให้ client เลือกชื่อ cookie เอง)
  * - ถอดทีละชื่อ โดย salt = ชื่อ cookie นั้น
- * - มีหลาย role → INSURANCE ชนะ (เข้มสุด) ไม่งั้นใช้ตัวแรก
+ * - มีหลาย role → role ที่ถูกจำกัด path (INSURANCE / LINE_VIEWER) ชนะ ไม่งั้นใช้ตัวแรก
  * - มี cookie แต่ถอดไม่ได้ → warn และคืน undefined (fail-open เหมือนเดิม)
  */
 export async function readSessionRole(
@@ -36,5 +37,5 @@ export async function readSessionRole(
     console.warn('[renewals] session cookie present but role could not be decoded')
     return undefined
   }
-  return roles.includes('INSURANCE') ? 'INSURANCE' : roles[0]
+  return roles.find(isRestrictedRole) ?? roles[0]
 }

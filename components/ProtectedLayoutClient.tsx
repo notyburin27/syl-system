@@ -170,6 +170,14 @@ export default function ProtectedLayoutClient({
     ? [...commonMenuItems, renewalsMenu]
     : userRole === "INSURANCE"
     ? [renewalsMenu]
+    : userRole === "LINE_VIEWER"
+    ? [
+        {
+          key: "line-images",
+          icon: <PictureOutlined />,
+          label: <Link href="/line-images">รูปภาพ LINE</Link>,
+        },
+      ]
     : isSeniorStaff
     ? [
         jobsMenu,
@@ -282,11 +290,17 @@ export default function ProtectedLayoutClient({
                     ? "geekblue"
                     : userRole === "INSURANCE"
                     ? "gold"
+                    : userRole === "LINE_VIEWER"
+                    ? "cyan"
                     : "blue"
                 }
                 style={{ marginLeft: 2, marginRight: 0 }}
               >
-                {userRole === "INSURANCE" ? "ฝ่ายประกัน" : userRole}
+                {userRole === "INSURANCE"
+                  ? "ฝ่ายประกัน"
+                  : userRole === "LINE_VIEWER"
+                  ? "ดูรูป LINE"
+                  : userRole}
               </Tag>
               <DownOutlined style={{ fontSize: 10 }} />
             </Space>

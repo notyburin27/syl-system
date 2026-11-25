@@ -38,7 +38,22 @@ async function main() {
     update: { password, role: 'SENIOR_STAFF' },
     create: { username: 'testsenior', password, role: 'SENIOR_STAFF', name: 'Test Senior' },
   })
-  console.log('✅ [Playwright] seed test users สำเร็จ: testadmin, testmanager, testinsurance, teststaff, testsenior / admin123')
+  await prisma.authUser.upsert({
+    where: { username: 'testlineviewer' },
+    update: { password, role: 'LINE_VIEWER' },
+    create: { username: 'testlineviewer', password, role: 'LINE_VIEWER', name: 'Test Line Viewer' },
+  })
+
+  // รูป LINE 2 กลุ่ม — กลุ่มปกติ + กลุ่มที่ซ่อนจาก role ที่ไม่ใช่ ADMIN (lib/line/hiddenGroups.ts)
+  const lineImages = [
+    { messageId: 'e2e-line-visible', groupId: 'Ce2e-visible-group', groupName: 'E2E กลุ่มปกติ', senderId: 'Ue2e-a', senderDisplayName: 'E2E ผู้ส่งปกติ' },
+    { messageId: 'e2e-line-hidden', groupId: 'Cbb4c72196f2331cac7105d6d2a4231cc', groupName: 'E2E กลุ่มซ่อน', senderId: 'Ue2e-b', senderDisplayName: 'E2E ผู้ส่งกลุ่มซ่อน' },
+  ]
+  for (const img of lineImages) {
+    const data = { ...img, imageUrl: `https://example.com/${img.messageId}.jpg`, sentAt: new Date('2026-01-15T03:00:00Z') }
+    await prisma.lineImage.upsert({ where: { messageId: img.messageId }, update: data, create: data })
+  }
+  console.log('✅ [Playwright] seed test users สำเร็จ: testadmin, testmanager, testinsurance, teststaff, testsenior, testlineviewer / admin123')
 }
 
 main().catch((e) => { console.error(e); process.exit(1) }).finally(() => prisma.$disconnect())
