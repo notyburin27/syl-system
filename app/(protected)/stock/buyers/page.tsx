@@ -2,11 +2,12 @@
 
 import { useState, useEffect } from 'react'
 import { Table, Button, Card, App, Space, Input } from 'antd'
-import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined, SearchOutlined } from '@ant-design/icons'
+import { PlusOutlined, EditOutlined, DeleteOutlined, EyeOutlined, SearchOutlined, DownloadOutlined } from '@ant-design/icons'
 import type { ColumnsType } from 'antd/es/table'
 import type { Buyer } from '@/types/stock'
 import BuyerFormModal from '@/components/stock/BuyerFormModal'
 import { compareDateNullsLast } from '@/lib/utils/tableSort'
+import { filterBuyers } from '@/lib/stock/buyerFilter'
 import { useRouter } from 'next/navigation'
 import dayjs from 'dayjs'
 
@@ -133,10 +134,15 @@ export default function BuyersPage() {
     },
   ]
 
-  const keyword = search.trim().toLowerCase()
-  const filteredBuyers = keyword
-    ? buyers.filter(b => b.name.toLowerCase().includes(keyword) || b.phone?.includes(keyword))
-    : buyers
+  const filteredBuyers = filterBuyers(buyers, search)
+
+  const handleExport = () => {
+    // สร้างไฟล์ฝั่ง server — ไม่ต้องโหลด exceljs มาที่เครื่องผู้ใช้; ส่งคำค้นหาไปให้ได้ไฟล์ตรงกับที่เห็นในตาราง
+    const params = new URLSearchParams()
+    if (search.trim()) params.set('search', search.trim())
+    const qs = params.toString()
+    window.location.href = `/api/stock/buyers/export${qs ? `?${qs}` : ''}`
+  }
 
   return (
     <div>
@@ -152,6 +158,13 @@ export default function BuyersPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
+            <Button
+              icon={<DownloadOutlined />}
+              onClick={handleExport}
+              data-testid="buyers-export-excel"
+            >
+              ดาวน์โหลด Excel
+            </Button>
             <Button
               type="primary"
               icon={<PlusOutlined />}
