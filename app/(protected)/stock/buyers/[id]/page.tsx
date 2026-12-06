@@ -35,6 +35,9 @@ export default function BuyerDetailPage() {
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false)
   const [creatingInvoice, setCreatingInvoice] = useState(false)
   const [invoiceForm] = Form.useForm<{ dueDate: dayjs.Dayjs }>()
+  const [payingInvoice, setPayingInvoice] = useState<Invoice | null>(null)
+  const [paying, setPaying] = useState(false)
+  const [payForm] = Form.useForm<{ paidAt: dayjs.Dayjs }>()
 
   const fetchBuyer = useCallback(async () => {
     try {
@@ -111,11 +114,24 @@ export default function BuyerDetailPage() {
     }
   }
 
-  const handlePay = async (invoiceId: string) => {
+  const openPayModal = (invoice: Invoice) => {
+    payForm.resetFields()
+    payForm.setFieldsValue({ paidAt: dayjs() })
+    setPayingInvoice(invoice)
+  }
+
+  const handlePay = async ({ paidAt }: { paidAt: dayjs.Dayjs }) => {
+    if (!payingInvoice) return
+    setPaying(true)
     try {
-      const res = await fetch(`/api/stock/invoices/${invoiceId}/pay`, { method: 'PATCH' })
+      const res = await fetch(`/api/stock/invoices/${payingInvoice.id}/pay`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paidAt: paidAt.startOf('day').toISOString() }),
+      })
       if (res.ok) {
         message.success('บันทึกชำระเงินสำเร็จ')
+        setPayingInvoice(null)
         fetchBuyer()
         fetchInvoices()
       } else {
@@ -124,6 +140,8 @@ export default function BuyerDetailPage() {
       }
     } catch {
       message.error('เกิดข้อผิดพลาด')
+    } finally {
+      setPaying(false)
     }
   }
 
@@ -243,7 +261,7 @@ export default function BuyerDetailPage() {
       dataIndex: 'paidAt',
       key: 'paidAt',
       sorter: (a, b, sortOrder) => compareDateNullsLast(a.paidAt, b.paidAt, sortOrder),
-      render: (date: string | null) => date ? dayjs(date).format('DD/MM/YYYY HH:mm') : '-',
+      render: (date: string | null) => date ? dayjs(date).format('DD/MM/YYYY') : '-',
     },
     {
       title: 'การดำเนินการ',
@@ -263,15 +281,7 @@ export default function BuyerDetailPage() {
                 type="primary"
                 icon={<DollarOutlined />}
                 size="small"
-                onClick={() =>
-                  modal.confirm({
-                    title: 'ยืนยันการชำระเงิน',
-                    content: `ยืนยันชำระเงิน ${record.totalAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท?`,
-                    okText: 'ยืนยัน',
-                    cancelText: 'ยกเลิก',
-                    onOk: () => handlePay(record.id),
-                  })
-                }
+                onClick={() => openPayModal(record)}
               >
                 บันทึกชำระเงิน
               </Button>
@@ -459,6 +469,38 @@ export default function BuyerDetailPage() {
               : 'ตั้งค่าเริ่มต้นได้ที่หน้าแก้ไขลูกค้า'}
           >
             <DatePicker id="invoice-due-date" style={{ width: '100%' }} format="DD/MM/YYYY" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="บันทึกชำระเงิน"
+        open={!!payingInvoice}
+        onCancel={() => setPayingInvoice(null)}
+        onOk={() => payForm.submit()}
+        confirmLoading={paying}
+        okText="บันทึก"
+        cancelText="ยกเลิก"
+        forceRender
+      >
+        {payingInvoice && (
+          <p>
+            ใบเสร็จ {payingInvoice.id.slice(-8).toUpperCase()} | ยอดชำระ:{' '}
+            <strong>{payingInvoice.totalAmount.toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท</strong>
+          </p>
+        )}
+        <Form form={payForm} layout="vertical" onFinish={handlePay}>
+          <Form.Item
+            name="paidAt"
+            label="วันที่รับเงิน"
+            rules={[{ required: true, message: 'กรุณาเลือกวันที่รับเงิน' }]}
+          >
+            <DatePicker
+              id="invoice-paid-date"
+              style={{ width: '100%' }}
+              format="DD/MM/YYYY"
+              disabledDate={(d) => d.isAfter(dayjs(), 'day')}
+            />
           </Form.Item>
         </Form>
       </Modal>
