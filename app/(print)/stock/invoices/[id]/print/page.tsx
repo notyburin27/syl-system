@@ -125,7 +125,7 @@ export default function InvoicePrintPage() {
 
         {invoice.isPaid && invoice.paidAt && (
           <div className="receipt-paid">
-            ชำระเงินแล้ว เมื่อ {dayjs(invoice.paidAt).format('DD/MM/YYYY HH:mm')}
+            ชำระเงินแล้ว เมื่อ {dayjs(invoice.paidAt).format('DD/MM/YYYY')}
           </div>
         )}
 
