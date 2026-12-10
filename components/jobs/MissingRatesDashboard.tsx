@@ -13,6 +13,7 @@ type StatusFilter = 'all' | MissingStatus
 
 const STATUS_TAG: Record<MissingStatus, { color: string; label: string }> = {
   noRate: { color: 'orange', label: 'ไม่มีอัตรา' },
+  noRange: { color: 'red', label: 'ไม่มีช่วงน้ำมัน' },
   hasRate: { color: 'blue', label: 'มีอัตราแล้ว' },
   incomplete: { color: 'gold', label: 'ข้อมูลไม่ครบ' },
 }
@@ -125,6 +126,13 @@ export default function MissingRatesDashboard() {
         if (g.status === 'noRate') {
           return <Button size="small" data-testid="missing-setup-btn" onClick={() => setIncomeGroup(g)}>ตั้งค่า</Button>
         }
+        if (g.status === 'noRange') {
+          return (
+            <Typography.Text type="danger" data-testid="missing-norange-hint">
+              Upload Excel เพิ่มช่วงที่หน้าค่าขนส่ง แล้วกดรีเฟรช
+            </Typography.Text>
+          )
+        }
         if (g.status === 'hasRate') {
           return (
             <Button
@@ -220,6 +228,9 @@ export default function MissingRatesDashboard() {
             <Card size="small" style={{ minWidth: 170 }} data-testid="missing-card-wage">
               <Statistic title="ไม่มีค่าเที่ยว" value={jobCount(wage, 'noRate')} suffix="งาน" />
             </Card>
+            <Card size="small" style={{ minWidth: 170 }} data-testid="missing-card-norange">
+              <Statistic title="ราคาน้ำมันไม่อยู่ในช่วง" value={jobCount(income, 'noRange')} suffix="งาน" />
+            </Card>
             <Card size="small" style={{ minWidth: 170 }} data-testid="missing-card-hasrate">
               <Statistic title="มีอัตราแล้ว ยังไม่ดึงข้อมูล" value={uniqueJobCount([...income, ...wage], 'hasRate')} suffix="งาน" />
             </Card>
@@ -243,6 +254,7 @@ export default function MissingRatesDashboard() {
               options={[
                 { value: 'all', label: 'ทั้งหมด' },
                 { value: 'noRate', label: 'ไม่มีอัตรา' },
+                { value: 'noRange', label: 'ไม่มีช่วงน้ำมัน' },
                 { value: 'hasRate', label: 'มีอัตราแล้ว' },
                 { value: 'incomplete', label: 'ข้อมูลไม่ครบ' },
               ]}

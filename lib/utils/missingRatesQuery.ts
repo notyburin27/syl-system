@@ -121,6 +121,9 @@ export async function loadMissingRates(month: string): Promise<MissingRatesData>
     incomeRateKeys: new Set(incomeRates.map((r) => incomeKey(r.jobType, r.size, r.factoryLocationId, r.customerId))),
     wageRateKeys: new Set(wageRates.map((r) => wageKey(r.jobType, r.size, r.factoryLocationId))),
     customerRanges: (customerId, jobType) => pickCustomerRanges(custRates, customerId, jobType),
+    incomeRateRanges: new Map(incomeRates.map((r, i) => [
+      incomeKey(r.jobType, r.size, r.factoryLocationId, r.customerId), custRates[i].ranges,
+    ])),
   })
 }
 
@@ -165,6 +168,7 @@ export async function fillIncomeGroup(
   for (const j of jobs) {
     if (rateSizeOf(j.size, j.pairLinkAsPrimary ? 'primary' : null) !== key.size) continue
     const income = incomeForRate(rate, fuelPriceAt(logs, j.jobDate))
+    if (income === null) continue // ราคาน้ำมันไม่อยู่ในช่วงใด — ปล่อยว่างไว้จนกว่าจะเพิ่มช่วง
     const list = idsByIncome.get(income)
     if (list) list.push(j.id)
     else idsByIncome.set(income, [j.id])

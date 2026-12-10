@@ -29,6 +29,8 @@ export default function FuelRateViewModal({
 }: FuelRateViewModalProps) {
   const sorted = [...surcharges].sort((a, b) => Number(a.fuelPriceMin) - Number(b.fuelPriceMin))
 
+  const currentIncome = effectiveIncome({ income: baseIncome, fuelSurcharges: surcharges }, fuelPrice)
+
   const isCurrent = (s: FuelSurcharge) =>
     fuelPrice != null && fuelPrice >= Number(s.fuelPriceMin) && fuelPrice < Number(s.fuelPriceMax)
 
@@ -61,9 +63,11 @@ export default function FuelRateViewModal({
         rowClassName={(s) => (isCurrent(s) ? 'ant-table-row-selected' : '')}
       />
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
-        {fuelPrice != null
-          ? `⛽ ราคาน้ำมันปัจจุบัน ${fuelPrice.toFixed(2)} บาท/ลิตร → ค่าขนส่ง ${effectiveIncome({ income: baseIncome, fuelSurcharges: surcharges }, fuelPrice).toLocaleString()} บาท (แถวที่ไฮไลต์)`
-          : 'ยังไม่มีบันทึกราคาน้ำมัน — ใช้ราคาฐาน'}
+        {fuelPrice == null
+          ? 'ยังไม่มีบันทึกราคาน้ำมัน — ใช้ราคาฐาน'
+          : currentIncome == null
+            ? `⛽ ราคาน้ำมันปัจจุบัน ${fuelPrice.toFixed(2)} บาท/ลิตร ไม่อยู่ในช่วงใด — งานช่วงนี้จะยังไม่ถูกเติมค่าขนส่งจนกว่าจะ Upload Excel เพิ่มช่วง`
+            : `⛽ ราคาน้ำมันปัจจุบัน ${fuelPrice.toFixed(2)} บาท/ลิตร → ค่าขนส่ง ${currentIncome.toLocaleString()} บาท (แถวที่ไฮไลต์)`}
       </Typography.Text>
       <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4, fontSize: 12 }}>
         * แก้ไขข้อมูลโดยการ Upload Excel ทับเท่านั้น

@@ -180,7 +180,7 @@ test('FUEL_RATE_TEMPLATE_ROWS: parse ผ่าน', () => {
   assert.equal(parseFuelRateRows(FUEL_RATE_TEMPLATE_ROWS.map((r) => [...r])).ok, true)
 })
 
-test('effectiveIncome: เลือกช่วงตรงราคา, นอกช่วง/ไม่มีราคา/ไม่มีช่วง → ราคาฐาน', () => {
+test('effectiveIncome: เลือกช่วงตรงราคา, นอกช่วง → null, ไม่มีราคา/ไม่มีช่วง → ราคาฐาน', () => {
   const rate = {
     income: '10000', // Prisma Decimal มาเป็น string ได้
     fuelSurcharges: [
@@ -190,7 +190,8 @@ test('effectiveIncome: เลือกช่วงตรงราคา, นอ�
   }
   assert.equal(effectiveIncome(rate, 36.5), 10500)
   assert.equal(effectiveIncome(rate, 39.99), 10500) // ขอบบนรวมปลาย (< 40)
-  assert.equal(effectiveIncome(rate, 50), 10000) // นอกช่วง → ฐาน
+  assert.equal(effectiveIncome(rate, 50), null) // นอกช่วง → ไม่มีราคา (ห้ามใช้ราคาฐาน)
+  assert.equal(effectiveIncome(rate, 29.99), null)
   assert.equal(effectiveIncome(rate, null), 10000) // ไม่มีบันทึกราคาน้ำมัน
   assert.equal(effectiveIncome({ income: 8000, fuelSurcharges: [] }, 36.5), 8000)
 })

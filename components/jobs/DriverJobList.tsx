@@ -216,6 +216,12 @@ export default function DriverJobList({ isAdmin }: { isAdmin: boolean }) {
         message.error(data.error || 'เกิดข้อผิดพลาดในการดึงข้อมูล')
         return
       }
+      if (data.incomeOutOfRange > 0) {
+        message.warning(
+          `ค่าขนส่ง ${data.incomeOutOfRange} งานยังไม่ได้เติม เพราะราคาน้ำมันไม่อยู่ในช่วงใดของตารางค่าขนส่ง — ดูที่หน้า "งานที่ยังไม่มีค่า"`,
+          6
+        )
+      }
       if (data.updated === 0) {
         message.info('ไม่มีงานที่ต้องดึงข้อมูลเพิ่ม')
       } else {

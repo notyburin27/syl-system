@@ -196,16 +196,17 @@ export const FUEL_RATE_TEMPLATE_ROWS: (string | number)[][] = [
 export const displayRangeLabel = rangeLabel
 
 // ราคา effective ตามราคาน้ำมัน (logic เดียวกับ /api/jobs/calculate/income: >= min, < storedMax)
+// คืน null เมื่อมีตารางช่วงแต่ราคาน้ำมันไม่อยู่ในช่วงใด — ห้ามใช้ราคาฐานแทน เพราะราคาฐานคือราคาของช่วงอื่น
 export function effectiveIncome(
   rate: Pick<RateWithSurcharges, 'income' | 'fuelSurcharges'>,
   fuelPrice: number | null
-): number {
+): number | null {
   const base = Number(rate.income)
   if (fuelPrice == null || !rate.fuelSurcharges?.length) return base
   const matched = rate.fuelSurcharges.find(
     (s) => fuelPrice >= Number(s.fuelPriceMin) && fuelPrice < Number(s.fuelPriceMax)
   )
-  return matched ? round2(base + Number(matched.surcharge)) : base
+  return matched ? round2(base + Number(matched.surcharge)) : null
 }
 
 // ---------- ชื่อไฟล์ ----------

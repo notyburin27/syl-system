@@ -156,7 +156,10 @@ export default function RateIncomeManager() {
       key: 'income',
       width: 110,
       align: 'right' as const,
-      render: (_: unknown, r: RateIncome) => effectiveIncome(r, fuelPrice?.pricePerLiter ?? null).toLocaleString(),
+      render: (_: unknown, r: RateIncome) => {
+        const v = effectiveIncome(r, fuelPrice?.pricePerLiter ?? null)
+        return v === null ? <Typography.Text type="danger">ไม่มีช่วง</Typography.Text> : v.toLocaleString()
+      },
     },
     {
       title: 'จัดการ', key: 'actions', width: 120,
