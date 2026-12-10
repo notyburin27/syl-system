@@ -261,10 +261,17 @@ export default function RateIncomeManager() {
       <FuelRateViewModal
         open={!!surchargeTarget}
         onClose={() => setSurchargeTarget(null)}
+        rateId={surchargeTarget?.id ?? null}
         rateLabel={surchargeTarget ? `${getJobTypeLabel(surchargeTarget.jobType)} / ${surchargeTarget.size} / ${surchargeTarget.factoryLocation.name} / ${surchargeTarget.customer.name}` : ''}
         baseIncome={surchargeTarget?.income ?? 0}
         surcharges={surchargeTarget?.fuelSurcharges ?? []}
         fuelPrice={fuelPrice?.pricePerLiter ?? null}
+        onSaved={(updated) => {
+          setSurchargeTarget((prev) =>
+            prev ? { ...prev, income: Number(updated.income), fuelSurcharges: updated.fuelSurcharges } : prev
+          )
+          fetchRates()
+        }}
       />
 
       <FuelRateUploadModal

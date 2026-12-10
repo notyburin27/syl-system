@@ -129,7 +129,7 @@ export default function MissingRatesDashboard() {
         if (g.status === 'noRange') {
           return (
             <Typography.Text type="danger" data-testid="missing-norange-hint">
-              Upload Excel เพิ่มช่วงที่หน้าค่าขนส่ง แล้วกดรีเฟรช
+              เพิ่มช่วงที่หน้าค่าขนส่ง (ปุ่มดู → แก้ไข) แล้วกดรีเฟรช
             </Typography.Text>
           )
         }

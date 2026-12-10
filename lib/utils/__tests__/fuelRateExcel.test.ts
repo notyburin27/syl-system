@@ -133,6 +133,9 @@ import {
   buildFuelRateSheetRows,
   FUEL_RATE_TEMPLATE_ROWS,
   effectiveIncome,
+  checkFuelTableEdits,
+  toStoredFuelRanges,
+  nextFuelTableRow,
 } from '../fuelRateExcel'
 
 test('buildFuelRateSheetRows: สร้างแถว long format จากข้อมูล DB (แปลง storedMax กลับ)', () => {
@@ -194,6 +197,50 @@ test('effectiveIncome: เลือกช่วงตรงราคา, นอ�
   assert.equal(effectiveIncome(rate, 29.99), null)
   assert.equal(effectiveIncome(rate, null), 10000) // ไม่มีบันทึกราคาน้ำมัน
   assert.equal(effectiveIncome({ income: 8000, fuelSurcharges: [] }, 36.5), 8000)
+})
+
+// ---------- แก้ตารางช่วงในหน้าจอ ----------
+
+test('checkFuelTableEdits: ผ่าน / ไม่ครบ / ติดลบ / กลับด้าน / ทับกัน', () => {
+  const ok = [
+    { min: 38.01, max: 40, price: 7100 },
+    { min: 40.01, max: 42, price: 7300 },
+  ]
+  assert.deepEqual(checkFuelTableEdits(ok), { error: null, gaps: [] })
+  assert.equal(checkFuelTableEdits([]).error, 'ต้องมีอย่างน้อย 1 ช่วง')
+  assert.equal(checkFuelTableEdits([{ min: 38.01, max: 40, price: null }]).error, 'กรุณากรอกให้ครบทุกช่อง')
+  assert.equal(checkFuelTableEdits([{ min: 38.01, max: 40, price: -1 }]).error, 'ตัวเลขต้องไม่ติดลบ')
+  assert.match(checkFuelTableEdits([{ min: 42, max: 40, price: 1 }]).error!, /ไม่ถูกต้อง/)
+  assert.match(checkFuelTableEdits([...ok, { min: 41, max: 43, price: 1 }]).error!, /ทับกับ/)
+  assert.match(checkFuelTableEdits([...ok, { min: 42, max: 44, price: 1 }]).error!, /ทับกับ/) // ขอบเดียวกัน = ทับ
+})
+
+test('checkFuelTableEdits: เตือนช่องว่างระหว่างช่วง', () => {
+  const r = checkFuelTableEdits([
+    { min: 42.01, max: 44, price: 13500 },
+    { min: 38.01, max: 40, price: 12500 },
+  ])
+  assert.equal(r.error, null)
+  assert.deepEqual(r.gaps, ['40.01-42.00'])
+})
+
+test('toStoredFuelRanges: max +0.01 และเรียงจากน้อยไปมาก', () => {
+  assert.deepEqual(toStoredFuelRanges([
+    { min: 40.01, max: 42, price: 7300 },
+    { min: 38.01, max: 40, price: 7100 },
+  ]), [
+    { fuelPriceMin: 38.01, fuelPriceMax: 40.01, price: 7100 },
+    { fuelPriceMin: 40.01, fuelPriceMax: 42.01, price: 7300 },
+  ])
+})
+
+test('nextFuelTableRow: ต่อจากช่วงบนสุด กว้างเท่าเดิม ราคาเพิ่มตามขั้น', () => {
+  assert.deepEqual(nextFuelTableRow([
+    { min: 38.01, max: 40, price: 7100 },
+    { min: 40.01, max: 42, price: 7300 },
+  ]), { min: 42.01, max: 44, price: 7500 })
+  assert.deepEqual(nextFuelTableRow([{ min: 42.01, max: 44, price: 13500 }]), { min: 44.01, max: 46, price: 13500 })
+  assert.deepEqual(nextFuelTableRow([]), { min: null, max: null, price: null })
 })
 
 // ---------- matchFuelRateFilename ----------

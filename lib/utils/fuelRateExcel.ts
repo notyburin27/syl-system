@@ -209,6 +209,59 @@ export function effectiveIncome(
   return matched ? round2(base + Number(matched.surcharge)) : null
 }
 
+// ---------- แก้ตารางช่วงในหน้าจอ ----------
+
+/** แถวที่แก้ใน modal: min/max แบบแสดงผล (max รวมขอบ เช่น 42.00), price = ค่าขนส่งของช่วง */
+export interface FuelTableEditRow { min: number | null; max: number | null; price: number | null }
+
+const fmt2 = (n: number) => n.toFixed(2)
+
+/**
+ * ตรวจตารางที่แก้ — error = ห้ามบันทึก, gaps = ช่วงราคาน้ำมันที่ไม่มีราคา (บันทึกได้แต่เตือน
+ * เพราะงานที่น้ำมันตกช่องว่างจะไม่ถูกเติมค่าขนส่ง)
+ */
+export function checkFuelTableEdits(rows: FuelTableEditRow[]): { error: string | null; gaps: string[] } {
+  if (rows.length === 0) return { error: 'ต้องมีอย่างน้อย 1 ช่วง', gaps: [] }
+  if (rows.some((r) => r.min === null || r.max === null || r.price === null)) {
+    return { error: 'กรุณากรอกให้ครบทุกช่อง', gaps: [] }
+  }
+  const full = rows as { min: number; max: number; price: number }[]
+  if (full.some((r) => r.min < 0 || r.max < 0 || r.price < 0)) return { error: 'ตัวเลขต้องไม่ติดลบ', gaps: [] }
+  const bad = full.find((r) => r.min > r.max)
+  if (bad) return { error: `ช่วง ${fmt2(bad.min)}-${fmt2(bad.max)} ไม่ถูกต้อง (ตั้งแต่ ต้องไม่มากกว่า ถึง)`, gaps: [] }
+  const sorted = [...full].sort((a, b) => a.min - b.min)
+  const gaps: string[] = []
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = sorted[i - 1]
+    const cur = sorted[i]
+    if (cur.min <= prev.max) {
+      return { error: `ช่วง ${fmt2(prev.min)}-${fmt2(prev.max)} ทับกับ ${fmt2(cur.min)}-${fmt2(cur.max)}`, gaps: [] }
+    }
+    if (round2(cur.min - prev.max) > 0.01) gaps.push(`${fmt2(round2(prev.max + 0.01))}-${fmt2(round2(cur.min - 0.01))}`)
+  }
+  return { error: null, gaps }
+}
+
+/** แปลงแถวที่ผ่าน checkFuelTableEdits เป็นช่วงแบบเก็บ (max exclusive) เรียงจากน้อยไปมาก */
+export function toStoredFuelRanges(rows: FuelTableEditRow[]) {
+  return rows
+    .map((r) => ({ fuelPriceMin: r.min as number, fuelPriceMax: toStoredMax(r.max as number), price: r.price as number }))
+    .sort((a, b) => a.fuelPriceMin - b.fuelPriceMin)
+}
+
+/** แถวถัดไปตอนกด "เพิ่มช่วง": ต่อจากช่วงบนสุด ความกว้างเท่าเดิม ราคาเพิ่มเท่าขั้นล่าสุด */
+export function nextFuelTableRow(rows: FuelTableEditRow[]): FuelTableEditRow {
+  const full = rows.filter((r) => r.min !== null && r.max !== null) as { min: number; max: number; price: number | null }[]
+  if (full.length === 0) return { min: null, max: null, price: null }
+  const sorted = [...full].sort((a, b) => a.min - b.min)
+  const last = sorted[sorted.length - 1]
+  const prev = sorted[sorted.length - 2]
+  const width = round2(last.max - last.min)
+  const step = prev && prev.price !== null && last.price !== null ? last.price - prev.price : 0
+  const min = round2(last.max + 0.01)
+  return { min, max: round2(min + width), price: last.price === null ? null : round2(last.price + step) }
+}
+
 // ---------- ชื่อไฟล์ ----------
 
 // ชื่อไฟล์พกลูกค้า+โรงงานมาเอง → ผู้ใช้ไม่ต้องเลือก dropdown ก่อนแนบไฟล์

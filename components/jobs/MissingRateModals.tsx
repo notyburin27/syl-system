@@ -11,7 +11,7 @@ const bodyStyle = { display: 'flex', flexDirection: 'column', gap: 20, marginTop
 const baht = (n: number) => n.toLocaleString('th-TH', { maximumFractionDigits: 2 })
 
 // ช่องกรอกจำนวนเงิน: คั่นหลักพัน
-const moneyInputProps = {
+export const moneyInputProps = {
   min: 0,
   formatter: (v: string | number | undefined) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, ','),
   // ช่องว่างต้องคืน '' (rc-input-number มองเป็นค่าว่าง → onChange(null)); Number('') = 0 จะกลายเป็นราคา 0
