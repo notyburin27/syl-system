@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Alert, App, InputNumber, Modal, Table, Tag, Typography } from 'antd'
+import { Alert, App, Button, InputNumber, Modal, Table, Tag, Typography } from 'antd'
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { checkEditedRanges, type IncomeGroup, type WageGroup, type PricedRange } from '@/lib/utils/missingRates'
 import { getJobTypeLabel } from '@/types/job'
-import { fromStoredMax, toStoredMax } from '@/lib/utils/fuelRateExcel'
+import { fromStoredMax, nextFuelTableRow, prevFuelTableRow, toStoredMax } from '@/lib/utils/fuelRateExcel'
 
 // ระยะห่างระหว่างส่วนต่าง ๆ ใน modal
 const bodyStyle = { display: 'flex', flexDirection: 'column', gap: 20, marginTop: 16, marginBottom: 8 } as const
@@ -78,6 +79,24 @@ export function MissingIncomeRateModal({ group, onClose, onSaved }: IncomeProps)
   const setEdit = (idx: number, field: 'min' | 'max', v: number | null) =>
     setEdits((prev) => prev.map((e, i) => (i === idx ? { ...e, [field]: v } : e)))
 
+  // เพิ่มช่วงต่ำกว่า (ต้นตาราง) / สูงกว่า (ท้ายตาราง) — ช่วงต่อเนื่อง ความกว้างและขั้นราคาเท่าเดิม
+  const addRange = (where: 'lower' | 'higher') => {
+    const current = edits.map((e, i) => ({ ...e, price: prices[i] ?? null }))
+    const r = where === 'lower' ? prevFuelTableRow(current) : nextFuelTableRow(current)
+    const edit = { min: r.min, max: r.max }
+    if (where === 'lower') {
+      setEdits((prev) => [edit, ...prev])
+      setPrices((prev) => [r.price, ...prev])
+    } else {
+      setEdits((prev) => [...prev, edit])
+      setPrices((prev) => [...prev, r.price])
+    }
+  }
+  const removeRange = (idx: number) => {
+    setEdits((prev) => prev.filter((_, i) => i !== idx))
+    setPrices((prev) => prev.filter((_, i) => i !== idx))
+  }
+
   const handleOk = async () => {
     if (!group) return
     if (rangeError) {
@@ -147,62 +166,101 @@ export function MissingIncomeRateModal({ group, onClose, onSaved }: IncomeProps)
             />
           )}
           {rows.length > 0 && (
-            <Table
-              size="small"
-              pagination={false}
-              rowKey="idx"
-              dataSource={rows}
-              columns={[
-                {
-                  title: 'ช่วงราคาน้ำมัน (บาท/ลิตร)', key: 'range',
-                  render: (_: unknown, r) => (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <InputNumber
-                        data-testid={`missing-range-min-${r.idx}`}
-                        min={0}
-                        precision={2}
-                        style={{ width: 90 }}
-                        value={edits[r.idx]?.min ?? null}
-                        onChange={(v) => setEdit(r.idx, 'min', v)}
-                      />
-                      <span>–</span>
-                      <InputNumber
-                        data-testid={`missing-range-max-${r.idx}`}
-                        min={0}
-                        precision={2}
-                        style={{ width: 90 }}
-                        value={edits[r.idx]?.max ?? null}
-                        onChange={(v) => setEdit(r.idx, 'max', v)}
-                      />
-                    </div>
-                  ),
-                },
-                { title: 'งาน', key: 'count', align: 'right' as const, width: 60, render: (_: unknown, r) => r.count },
-                {
-                  title: 'ค่าขนส่ง', key: 'price', width: 170,
-                  render: (_: unknown, r) => (
-                    <InputNumber
-                      data-testid={`missing-range-price-${r.idx}`}
-                      {...moneyInputProps}
-                      autoFocus={r.idx === 0}
-                      style={{ width: '100%' }}
-                      value={prices[r.idx] ?? null}
-                      onChange={(v) => setPrices((prev) => prev.map((p, i) => (i === r.idx ? v : p)))}
-                    />
-                  ),
-                },
-                {
-                  title: 'ส่วนต่าง', key: 'diff', align: 'right' as const, width: 80,
-                  render: (_: unknown, r) => {
-                    const p = prices[r.idx]
-                    if (p === null || p === undefined || base === null) return <Typography.Text type="secondary">—</Typography.Text>
-                    const d = p - base
-                    if (d === 0) return <Tag color="blue" style={{ marginInlineEnd: 0 }}>ฐาน</Tag>
-                    return <Typography.Text type={d < 0 ? 'danger' : undefined}>{d > 0 ? '+' : '−'}{baht(Math.abs(d))}</Typography.Text>
+            <div>
+              <Button
+                type="dashed"
+                block
+                size="small"
+                icon={<PlusOutlined />}
+                onClick={() => addRange('lower')}
+                style={{ marginBottom: 8 }}
+                data-testid="missing-range-add-lower"
+              >
+                เพิ่มช่วงต่ำกว่า
+              </Button>
+              <Table
+                size="small"
+                pagination={false}
+                rowKey="idx"
+                dataSource={rows}
+                columns={[
+                  {
+                    title: 'ช่วงราคาน้ำมัน (บาท/ลิตร)', key: 'range',
+                    render: (_: unknown, r) => (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <InputNumber
+                          data-testid={`missing-range-min-${r.idx}`}
+                          min={0}
+                          precision={2}
+                          style={{ width: 90 }}
+                          value={edits[r.idx]?.min ?? null}
+                          onChange={(v) => setEdit(r.idx, 'min', v)}
+                        />
+                        <span>–</span>
+                        <InputNumber
+                          data-testid={`missing-range-max-${r.idx}`}
+                          min={0}
+                          precision={2}
+                          style={{ width: 90 }}
+                          value={edits[r.idx]?.max ?? null}
+                          onChange={(v) => setEdit(r.idx, 'max', v)}
+                        />
+                      </div>
+                    ),
                   },
-                },
-              ]}
-            />
+                  { title: 'งาน', key: 'count', align: 'right' as const, width: 60, render: (_: unknown, r) => r.count },
+                  {
+                    title: 'ค่าขนส่ง', key: 'price', width: 170,
+                    render: (_: unknown, r) => (
+                      <InputNumber
+                        data-testid={`missing-range-price-${r.idx}`}
+                        {...moneyInputProps}
+                        autoFocus={r.idx === 0}
+                        style={{ width: '100%' }}
+                        value={prices[r.idx] ?? null}
+                        onChange={(v) => setPrices((prev) => prev.map((p, i) => (i === r.idx ? v : p)))}
+                      />
+                    ),
+                  },
+                  {
+                    title: 'ส่วนต่าง', key: 'diff', align: 'right' as const, width: 80,
+                    render: (_: unknown, r) => {
+                      const p = prices[r.idx]
+                      if (p === null || p === undefined || base === null) return <Typography.Text type="secondary">—</Typography.Text>
+                      const d = p - base
+                      if (d === 0) return <Tag color="blue" style={{ marginInlineEnd: 0 }}>ฐาน</Tag>
+                      return <Typography.Text type={d < 0 ? 'danger' : undefined}>{d > 0 ? '+' : '−'}{baht(Math.abs(d))}</Typography.Text>
+                    },
+                  },
+                  {
+                    title: '', key: 'del', width: 36,
+                    render: (_: unknown, r) =>
+                      rows.length > 1 ? (
+                        <Button
+                          type="text"
+                          danger
+                          size="small"
+                          icon={<DeleteOutlined />}
+                          title="ลบช่วงนี้"
+                          onClick={() => removeRange(r.idx)}
+                          data-testid={`missing-range-delete-${r.idx}`}
+                        />
+                      ) : null,
+                  },
+                ]}
+              />
+              <Button
+                type="dashed"
+                block
+                size="small"
+                icon={<PlusOutlined />}
+                onClick={() => addRange('higher')}
+                style={{ marginTop: 8 }}
+                data-testid="missing-range-add-higher"
+              >
+                เพิ่มช่วงสูงกว่า
+              </Button>
+            </div>
           )}
           {rows.length > 0 && rangeError && <Alert type="error" showIcon message={rangeError} />}
           {group.hasMissingFuelPrice && (
