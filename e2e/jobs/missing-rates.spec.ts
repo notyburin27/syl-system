@@ -187,6 +187,37 @@ test.describe.serial('งานที่ยังไม่มีค่า', () =
     }).toPass({ timeout: 10000 })
   })
 
+  test('Case 3b: ราคาน้ำมันหลุดช่วง → เพิ่มช่วงจากหน้านี้แล้วดึงข้อมูลทันที', async ({ page }) => {
+    // อัตรา F2 มีแค่ช่วง 42.01-44.00 แต่ J3 (วันที่ 10) น้ำมัน 41.44
+    await sql(
+      `INSERT INTO rate_income_fuel_surcharge (id, "rateIncomeId", "fuelPriceMin", "fuelPriceMax", surcharge, "createdAt", "updatedAt")
+       SELECT gen_random_uuid()::text, ri.id, 42.01, 44.01, 0, NOW(), NOW()
+       FROM rate_income ri JOIN locations l ON l.id = ri."factoryLocationId" WHERE l.name = 'E2E_MISS_F2'`,
+    )
+    await login(page)
+    await openPage(page)
+
+    const row = rowOf(page, 'E2E_MISS_F2')
+    await expect(row).toContainText('ไม่มีช่วงน้ำมัน')
+    await expect(row.getByTestId('missing-fill-btn')).toHaveCount(0)
+    await row.getByTestId('missing-add-range-btn').click()
+
+    // เปิดมาในโหมดแก้ไข พร้อมแถวช่วงที่ขาด (ราคายังว่าง) เรียงก่อนช่วงเดิม
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByTestId('fuel-edit-min')).toHaveCount(2)
+    await expect(dialog.getByTestId('fuel-edit-min').first()).toHaveValue('40.01')
+    await expect(dialog.getByTestId('fuel-edit-max').first()).toHaveValue('42.00')
+    await expect(dialog.getByTestId('fuel-edit-price').first()).toHaveValue('')
+    await expect(dialog.getByTestId('fuel-edit-save')).toBeDisabled()
+
+    await dialog.getByTestId('fuel-edit-price').first().fill('3800')
+    await dialog.getByTestId('fuel-edit-save').click()
+    // exact: ปุ่มบันทึกก็มีคำว่า "ดึงข้อมูล 1 งาน" อยู่ในข้อความ
+    await expect(page.getByText('ดึงข้อมูล 1 งาน', { exact: true })).toBeVisible()
+    expect((await jobValues('E2E-MISS-3')).income).toBe(3800)
+    await expect(rowOf(page, 'E2E_MISS_F2')).toHaveCount(0)
+  })
+
   test('Case 4: งานข้อมูลไม่ครบแสดงข้อความแทนปุ่ม', async ({ page }) => {
     await login(page)
     await openPage(page)

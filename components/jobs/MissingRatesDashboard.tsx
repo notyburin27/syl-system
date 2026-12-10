@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { App, Button, Card, Empty, Modal, Segmented, Spin, Statistic, Table, Tag, Typography } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
-import type { IncomeGroup, MissingJobView, MissingRatesData, MissingStatus, WageGroup } from '@/lib/utils/missingRates'
+import { suggestMissingRanges, type IncomeGroup, type MissingJobView, type MissingRatesData, type MissingStatus, type WageGroup } from '@/lib/utils/missingRates'
+import { fromStoredMax } from '@/lib/utils/fuelRateExcel'
+import FuelRateViewModal from '@/components/jobs/FuelRateViewModal'
 import { getJobTypeLabel } from '@/types/job'
 import { toThaiMonthFullYear, toThaiShortDate } from '@/lib/utils/thaiDate'
 import { MissingIncomeRateModal, MissingWageRateModal } from '@/components/jobs/MissingRateModals'
@@ -44,6 +46,7 @@ export default function MissingRatesDashboard() {
   const [incomeGroup, setIncomeGroup] = useState<IncomeGroup | null>(null)
   const [wageGroup, setWageGroup] = useState<WageGroup | null>(null)
   const [fillingKey, setFillingKey] = useState<string | null>(null)
+  const [rangeGroup, setRangeGroup] = useState<IncomeGroup | null>(null)
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -128,9 +131,16 @@ export default function MissingRatesDashboard() {
         }
         if (g.status === 'noRange') {
           return (
-            <Typography.Text type="danger" data-testid="missing-norange-hint">
-              เพิ่มช่วงที่หน้าค่าขนส่ง (ปุ่มดู → แก้ไข) แล้วกดรีเฟรช
-            </Typography.Text>
+            <Button
+              size="small"
+              danger
+              data-testid="missing-add-range-btn"
+              disabled={!g.rate}
+              loading={fillingKey === g.key}
+              onClick={() => setRangeGroup(g)}
+            >
+              เพิ่มช่วง
+            </Button>
           )
         }
         if (g.status === 'hasRate') {
@@ -291,6 +301,34 @@ export default function MissingRatesDashboard() {
         group={incomeGroup}
         onClose={() => setIncomeGroup(null)}
         onSaved={() => { setIncomeGroup(null); fetchData() }}
+      />
+      <FuelRateViewModal
+        open={!!rangeGroup?.rate}
+        onClose={() => setRangeGroup(null)}
+        rateId={rangeGroup?.rate?.id ?? null}
+        rateLabel={rangeGroup ? `${getJobTypeLabel(rangeGroup.jobType)} / ${rangeGroup.size ?? ''} / ${rangeGroup.factoryName ?? ''} / ${rangeGroup.customerName ?? ''}` : ''}
+        baseIncome={rangeGroup?.rate?.income ?? 0}
+        surcharges={rangeGroup?.rate?.fuelSurcharges ?? []}
+        fuelPrice={null}
+        startInEdit
+        extraRows={
+          rangeGroup?.rate
+            ? suggestMissingRanges(rangeGroup.rate.fuelSurcharges, rangeGroup.jobs.map((j) => j.fuelPrice)).map((r) => ({
+                min: r.fuelPriceMin, max: fromStoredMax(r.fuelPriceMax), price: null,
+              }))
+            : []
+        }
+        saveText={`บันทึกและดึงข้อมูล ${rangeGroup?.jobs.length ?? 0} งาน`}
+        editNote="* แถวที่ราคายังว่างคือช่วงที่ขาด — กรอกราคาแล้วบันทึก ระบบจะดึงข้อมูลค่าขนส่งให้งานในกลุ่มนี้ทันที"
+        onSaved={() => {
+          const g = rangeGroup
+          setRangeGroup(null)
+          if (!g) return
+          fill(g.key, {
+            kind: 'income', jobType: g.jobType, size: g.size,
+            factoryLocationId: g.factoryLocationId, customerId: g.customerId,
+          })
+        }}
       />
       <MissingWageRateModal
         group={wageGroup}

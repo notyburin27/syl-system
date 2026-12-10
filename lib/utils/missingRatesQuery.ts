@@ -87,8 +87,9 @@ export async function loadMissingRates(month: string): Promise<MissingRatesData>
     }),
     prisma.rateIncome.findMany({
       select: {
+        id: true, income: true,
         jobType: true, size: true, factoryLocationId: true, customerId: true, updatedAt: true,
-        fuelSurcharges: { select: { fuelPriceMin: true, fuelPriceMax: true } },
+        fuelSurcharges: { select: { id: true, fuelPriceMin: true, fuelPriceMax: true, surcharge: true } },
       },
     }),
     prisma.rateDriverWage.findMany({ select: { jobType: true, size: true, factoryLocationId: true } }),
@@ -115,7 +116,7 @@ export async function loadMissingRates(month: string): Promise<MissingRatesData>
     ranges: r.fuelSurcharges.map((s) => ({ fuelPriceMin: Number(s.fuelPriceMin), fuelPriceMax: Number(s.fuelPriceMax) })),
   }))
 
-  return groupMissing({
+  const result = groupMissing({
     month,
     jobs: inputs,
     incomeRateKeys: new Set(incomeRates.map((r) => incomeKey(r.jobType, r.size, r.factoryLocationId, r.customerId))),
@@ -125,6 +126,21 @@ export async function loadMissingRates(month: string): Promise<MissingRatesData>
       incomeKey(r.jobType, r.size, r.factoryLocationId, r.customerId), custRates[i].ranges,
     ])),
   })
+
+  // กลุ่มที่ราคาน้ำมันหลุดช่วง แนบอัตราเดิมไปให้หน้าจอเปิดแก้ช่วงได้เลย
+  const rateByKey = new Map(incomeRates.map((r) => [incomeKey(r.jobType, r.size, r.factoryLocationId, r.customerId), r]))
+  for (const g of result.income) {
+    if (g.status !== 'noRange') continue
+    const r = rateByKey.get(g.key)
+    if (!r) continue
+    g.rate = {
+      id: r.id, income: Number(r.income),
+      fuelSurcharges: r.fuelSurcharges.map((s) => ({
+        id: s.id, fuelPriceMin: Number(s.fuelPriceMin), fuelPriceMax: Number(s.fuelPriceMax), surcharge: Number(s.surcharge),
+      })),
+    }
+  }
+  return result
 }
 
 export async function fillIncomeGroup(

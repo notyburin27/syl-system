@@ -30,6 +30,13 @@ interface FuelRateViewModalProps {
   fuelPrice: number | null // ราคาน้ำมันปัจจุบัน
   /** บันทึกตารางใหม่สำเร็จ — ส่งราคาฐาน + ช่วงใหม่กลับไปให้หน้าแม่ */
   onSaved?: (rate: { income: number | string; fuelSurcharges: FuelSurcharge[] }) => void
+  /** เปิดมาในโหมดแก้ไขเลย (ยกเลิก = ปิด modal) — ใช้จากหน้างานที่ยังไม่มีค่า */
+  startInEdit?: boolean
+  /** แถวที่เติมให้ตอนเริ่มแก้ (เช่น ช่วงที่ขาด ราคายังว่าง) */
+  extraRows?: FuelTableEditRow[]
+  saveText?: string
+  /** หมายเหตุใต้ตารางตอนแก้ไข */
+  editNote?: string
 }
 
 type EditRow = FuelTableEditRow & { key: number }
@@ -45,6 +52,10 @@ export default function FuelRateViewModal({
   surcharges,
   fuelPrice,
   onSaved,
+  startInEdit = false,
+  extraRows,
+  saveText = 'บันทึก',
+  editNote = '* ค่าขนส่งของงานที่กรอกไปแล้วไม่เปลี่ยน — งานที่ยังว่างให้กด "ดึงข้อมูล"',
 }: FuelRateViewModalProps) {
   const { message } = App.useApp()
   const [editing, setEditing] = useState(false)
@@ -53,21 +64,24 @@ export default function FuelRateViewModal({
 
   const sorted = [...surcharges].sort((a, b) => Number(a.fuelPriceMin) - Number(b.fuelPriceMin))
 
-  useEffect(() => {
-    if (!open) setEditing(false)
-  }, [open])
-
   const startEdit = () => {
-    setRows(
-      sorted.map((s, i) => ({
-        key: i,
-        min: Number(s.fuelPriceMin),
-        max: fromStoredMax(Number(s.fuelPriceMax)),
-        price: Number(baseIncome) + Number(s.surcharge),
-      }))
-    )
+    const current: FuelTableEditRow[] = sorted.map((s) => ({
+      min: Number(s.fuelPriceMin),
+      max: fromStoredMax(Number(s.fuelPriceMax)),
+      price: Number(baseIncome) + Number(s.surcharge),
+    }))
+    const all = [...current, ...(extraRows ?? [])].sort((a, b) => (a.min ?? Infinity) - (b.min ?? Infinity))
+    setRows(all.map((r, i) => ({ ...r, key: i })))
     setEditing(true)
   }
+
+  useEffect(() => {
+    if (!open) setEditing(false)
+    else if (startInEdit) startEdit()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- เริ่มแก้ใหม่เฉพาะตอนเปิด modal
+  }, [open])
+
+  const cancelEdit = () => (startInEdit ? onClose() : setEditing(false))
 
   const setCell = (key: number, field: keyof FuelTableEditRow, v: number | null) =>
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, [field]: v } : r)))
@@ -142,7 +156,15 @@ export default function FuelRateViewModal({
       title: 'ค่าขนส่ง (บาท)',
       key: 'price',
       render: (_: unknown, r: EditRow) => (
-        <InputNumber {...moneyInputProps} style={{ width: '100%' }} value={r.price} onChange={(v) => setCell(r.key, 'price', v)} data-testid="fuel-edit-price" />
+        <InputNumber
+          {...moneyInputProps}
+          style={{ width: '100%' }}
+          value={r.price}
+          status={r.price === null ? 'warning' : undefined}
+          placeholder="กรอกราคา"
+          onChange={(v) => setCell(r.key, 'price', v)}
+          data-testid="fuel-edit-price"
+        />
       ),
     },
     {
@@ -157,9 +179,9 @@ export default function FuelRateViewModal({
 
   const footer = editing ? (
     <Space>
-      <Button onClick={() => setEditing(false)} disabled={saving}>ยกเลิก</Button>
+      <Button onClick={cancelEdit} disabled={saving}>ยกเลิก</Button>
       <Button type="primary" onClick={handleSave} loading={saving} disabled={!!check.error} data-testid="fuel-edit-save">
-        บันทึก
+        {saveText}
       </Button>
     </Space>
   ) : null
@@ -182,7 +204,13 @@ export default function FuelRateViewModal({
             เพิ่มช่วง
           </Button>
           {check.error ? (
-            <Alert type="error" showIcon message={check.error} style={{ marginTop: 12 }} />
+            // ช่องว่างตอนเพิ่งเปิดเป็นเรื่องปกติ — เตือนสีเหลือง, ผิดจริง (ทับ/กลับด้าน/ติดลบ) สีแดง
+            <Alert
+              type={rows.some((r) => r.min === null || r.max === null || r.price === null) ? 'warning' : 'error'}
+              showIcon
+              message={check.error}
+              style={{ marginTop: 12 }}
+            />
           ) : check.gaps.length > 0 ? (
             <Alert
               type="warning"
@@ -192,7 +220,7 @@ export default function FuelRateViewModal({
             />
           ) : null}
           <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8, fontSize: 12 }}>
-            * ค่าขนส่งของงานที่กรอกไปแล้วไม่เปลี่ยน — งานที่ยังว่างให้กด &quot;ดึงข้อมูล&quot;
+            {editNote}
           </Typography.Text>
         </>
       ) : (
