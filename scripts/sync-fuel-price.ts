@@ -35,6 +35,36 @@ interface PTTResponse {
   data: DayRecord[]
 }
 
+// PTT's site occasionally returns 5xx / times out for a few minutes.
+// Retry those; fail fast on 4xx (request is wrong, retrying won't help).
+const RETRY_DELAYS_MS = (process.env.SYNC_FUEL_RETRY_DELAYS_MS ?? '30000,60000,120000')
+  .split(',')
+  .map(Number)
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function fetchWithRetry(doFetch: () => Promise<Response>): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const result = await doFetch().catch((err: unknown) =>
+      // network error / timeout — retryable
+      err instanceof Error ? err : new Error(String(err)),
+    )
+
+    if (result instanceof Response) {
+      if (result.ok) return result
+      if (result.status < 500) throw new Error(`PTT API HTTP error: ${result.status}`)
+    }
+    const error = result instanceof Response ? new Error(`PTT API HTTP error: ${result.status}`) : result
+
+    if (attempt >= RETRY_DELAYS_MS.length) throw error
+    const delay = RETRY_DELAYS_MS[attempt]
+    console.warn(
+      `[sync-fuel-price] attempt ${attempt + 1} failed (${error.message}) — retrying in ${delay / 1000}s`,
+    )
+    await sleep(delay)
+  }
+}
+
 async function fetchOilPrices(month: number, yearCE: number): Promise<DayRecord[]> {
   const yearBE = yearCE + 543
   const body = new URLSearchParams({
@@ -44,22 +74,20 @@ async function fetchOilPrices(month: number, yearCE: number): Promise<DayRecord[
     year: String(yearBE),
   })
 
-  const res = await fetch(PTT_API_URL, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
-      'origin': 'https://www.pttor.com',
-      'referer': 'https://www.pttor.com/th/oil_price',
-      'user-agent': 'Mozilla/5.0',
-      'x-requested-with': 'XMLHttpRequest',
-    },
-    body: body.toString(),
-    signal: AbortSignal.timeout(15_000),
-  })
-
-  if (!res.ok) {
-    throw new Error(`PTT API HTTP error: ${res.status}`)
-  }
+  const res = await fetchWithRetry(() =>
+    fetch(PTT_API_URL, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+        'origin': 'https://www.pttor.com',
+        'referer': 'https://www.pttor.com/th/oil_price',
+        'user-agent': 'Mozilla/5.0',
+        'x-requested-with': 'XMLHttpRequest',
+      },
+      body: body.toString(),
+      signal: AbortSignal.timeout(15_000),
+    }),
+  )
 
   const json = (await res.json()) as PTTResponse
 
