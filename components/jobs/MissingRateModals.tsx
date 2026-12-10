@@ -185,27 +185,29 @@ export function MissingIncomeRateModal({ group, onClose, onSaved }: IncomeProps)
                 dataSource={rows}
                 columns={[
                   {
-                    title: 'ช่วงราคาน้ำมัน (บาท/ลิตร)', key: 'range',
+                    title: 'น้ำมันตั้งแต่', key: 'min',
                     render: (_: unknown, r) => (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                        <InputNumber
-                          data-testid={`missing-range-min-${r.idx}`}
-                          min={0}
-                          precision={2}
-                          style={{ width: 90 }}
-                          value={edits[r.idx]?.min ?? null}
-                          onChange={(v) => setEdit(r.idx, 'min', v)}
-                        />
-                        <span>–</span>
-                        <InputNumber
-                          data-testid={`missing-range-max-${r.idx}`}
-                          min={0}
-                          precision={2}
-                          style={{ width: 90 }}
-                          value={edits[r.idx]?.max ?? null}
-                          onChange={(v) => setEdit(r.idx, 'max', v)}
-                        />
-                      </div>
+                      <InputNumber
+                        data-testid={`missing-range-min-${r.idx}`}
+                        min={0}
+                        precision={2}
+                        style={{ width: '100%' }}
+                        value={edits[r.idx]?.min ?? null}
+                        onChange={(v) => setEdit(r.idx, 'min', v)}
+                      />
+                    ),
+                  },
+                  {
+                    title: 'ถึง', key: 'max',
+                    render: (_: unknown, r) => (
+                      <InputNumber
+                        data-testid={`missing-range-max-${r.idx}`}
+                        min={0}
+                        precision={2}
+                        style={{ width: '100%' }}
+                        value={edits[r.idx]?.max ?? null}
+                        onChange={(v) => setEdit(r.idx, 'max', v)}
+                      />
                     ),
                   },
                   { title: 'งาน', key: 'count', align: 'right' as const, width: 60, render: (_: unknown, r) => r.count },
