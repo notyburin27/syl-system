@@ -262,6 +262,23 @@ export function nextFuelTableRow(rows: FuelTableEditRow[]): FuelTableEditRow {
   return { min, max: round2(min + width), price: last.price === null ? null : round2(last.price + step) }
 }
 
+/** แถวก่อนหน้าตอนกด "เพิ่มช่วงต่ำกว่า": ต่อลงจากช่วงล่างสุด ความกว้างเท่าเดิม ราคาลดเท่าขั้นแรก */
+export function prevFuelTableRow(rows: FuelTableEditRow[]): FuelTableEditRow {
+  const full = rows.filter((r) => r.min !== null && r.max !== null) as { min: number; max: number; price: number | null }[]
+  if (full.length === 0) return { min: null, max: null, price: null }
+  const sorted = [...full].sort((a, b) => a.min - b.min)
+  const first = sorted[0]
+  const second = sorted[1]
+  const width = round2(first.max - first.min)
+  const step = second && second.price !== null && first.price !== null ? second.price - first.price : 0
+  const max = round2(first.min - 0.01)
+  return {
+    min: Math.max(0, round2(max - width)),
+    max,
+    price: first.price === null ? null : Math.max(0, round2(first.price - step)),
+  }
+}
+
 // ---------- ชื่อไฟล์ ----------
 
 // ชื่อไฟล์พกลูกค้า+โรงงานมาเอง → ผู้ใช้ไม่ต้องเลือก dropdown ก่อนแนบไฟล์

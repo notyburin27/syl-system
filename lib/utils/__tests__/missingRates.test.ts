@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   previousMonth, defaultFuelRange, suggestIncomeRanges, pickCustomerRanges,
-  buildIncomeRateData, fuelPriceAt, incomeForRate, validateIncomeInput, checkEditedRanges, groupMissing, incomeKey, wageKey,
+  buildIncomeRateData, fuelPriceAt, incomeForRate, validateIncomeInput, checkEditedRanges, groupMissing, incomeKey, wageKey, suggestMissingRanges,
   type MissingJobInput,
 } from '../missingRates'
 
@@ -148,6 +148,14 @@ test('groupMissing: noRange เมื่อมีอัตราแต่รา�
   const ok = groupMissing({ ...base, incomeRateKeys: new Set([key]), incomeRateRanges: ranges,
     jobs: [job({ id: 'a', fuelPrice: 43.54 }), job({ id: 'b', fuelPrice: null })] })
   assert.equal(ok.income[0].status, 'hasRate')
+})
+test('suggestMissingRanges: เฉพาะราคาที่หลุดช่วง ขั้น 2 บาท ไม่ทับช่วงเดิม', () => {
+  const existing = [{ fuelPriceMin: 42.01, fuelPriceMax: 44.01 }]
+  assert.deepEqual(suggestMissingRanges(existing, [39.94, 39.94, 41.79, 43.5, null]), [
+    { fuelPriceMin: 38.01, fuelPriceMax: 40.01 },
+    { fuelPriceMin: 40.01, fuelPriceMax: 42.01 },
+  ])
+  assert.deepEqual(suggestMissingRanges(existing, [43.5]), [])
 })
 test('groupMissing: incomplete ระบุช่องที่ขาด', () => {
   const r = groupMissing({ ...base, jobs: [job({ customerId: null, factoryLocationId: null })] })

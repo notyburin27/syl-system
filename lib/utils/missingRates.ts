@@ -32,6 +32,12 @@ export interface IncomeGroup {
   jobs: MissingJobView[]
   fuelPriceMin: number | null; fuelPriceMax: number | null
   suggestedRanges: FuelRange[]; hasMissingFuelPrice: boolean
+  /** อัตราเดิม — ใส่เฉพาะกลุ่ม noRange เพื่อแก้ช่วงจากหน้างานที่ยังไม่มีค่าได้เลย */
+  rate?: IncomeRateView
+}
+export interface IncomeRateView {
+  id: string; income: number
+  fuelSurcharges: { id: string; fuelPriceMin: number; fuelPriceMax: number; surcharge: number }[]
 }
 export interface WageGroup {
   key: string; status: MissingStatus; missingFields: MissingField[]
@@ -147,6 +153,12 @@ export function incomeForRate(rate: { income: number; surcharges: Surcharge[] },
 }
 
 const inAnyRange = (ranges: FuelRange[], p: number) => ranges.some((r) => r.fuelPriceMin <= p && p < r.fuelPriceMax)
+
+/** ช่วงที่ควรเพิ่มให้ราคาน้ำมันที่ยังไม่อยู่ในช่วงใด — ขั้น 2 บาท ตัดไม่ให้ทับช่วงเดิม (max แบบเก็บ) */
+export function suggestMissingRanges(existing: FuelRange[], prices: (number | null)[]): FuelRange[] {
+  const uncovered = prices.filter((p): p is number => p !== null && !inAnyRange(existing, p))
+  return suggestIncomeRanges(uncovered, existing).ranges
+}
 
 export function validateIncomeInput(ranges: PricedRange[], basePrice: number | null): string | null {
   if (ranges.length === 0 && basePrice === null) return 'กรุณากรอกราคา'

@@ -136,6 +136,7 @@ import {
   checkFuelTableEdits,
   toStoredFuelRanges,
   nextFuelTableRow,
+  prevFuelTableRow,
 } from '../fuelRateExcel'
 
 test('buildFuelRateSheetRows: สร้างแถว long format จากข้อมูล DB (แปลง storedMax กลับ)', () => {
@@ -241,6 +242,16 @@ test('nextFuelTableRow: ต่อจากช่วงบนสุด กว้�
   ]), { min: 42.01, max: 44, price: 7500 })
   assert.deepEqual(nextFuelTableRow([{ min: 42.01, max: 44, price: 13500 }]), { min: 44.01, max: 46, price: 13500 })
   assert.deepEqual(nextFuelTableRow([]), { min: null, max: null, price: null })
+})
+
+test('prevFuelTableRow: ต่อลงจากช่วงล่างสุด กว้างเท่าเดิม ราคาลดตามขั้น', () => {
+  assert.deepEqual(prevFuelTableRow([
+    { min: 40.01, max: 42, price: 7300 },
+    { min: 38.01, max: 40, price: 7100 },
+  ]), { min: 36.01, max: 38, price: 6900 })
+  assert.deepEqual(prevFuelTableRow([{ min: 38.01, max: 40, price: null }]), { min: 36.01, max: 38, price: null })
+  assert.deepEqual(prevFuelTableRow([{ min: 1, max: 3, price: 100 }]), { min: 0, max: 0.99, price: 100 })
+  assert.deepEqual(prevFuelTableRow([]), { min: null, max: null, price: null })
 })
 
 // ---------- matchFuelRateFilename ----------
