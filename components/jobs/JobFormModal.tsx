@@ -500,6 +500,13 @@ export default function JobFormModal({
         }),
       });
       const data = await res.json();
+      if (data.outOfFuelRange) {
+        message.warning(
+          `ราคาน้ำมัน ${Number(data.fuelPrice).toFixed(2)} บาท/ลิตร ไม่อยู่ในช่วงใดของตารางค่าขนส่ง — ยังไม่เติมค่าขนส่ง`,
+          5
+        );
+        return;
+      }
       if (data.income) {
         form.setFieldValue("income", data.income);
         await handleFieldBlur("income");

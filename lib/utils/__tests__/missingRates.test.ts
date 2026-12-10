@@ -76,8 +76,10 @@ test('incomeForRate', () => {
   const rate = { income: 6000, surcharges: [{ fuelPriceMin: 42.01, fuelPriceMax: 44.01, surcharge: 300 }] }
   assert.equal(incomeForRate(rate, 43.54), 6300)
   assert.equal(incomeForRate(rate, 42.01), 6300)
-  assert.equal(incomeForRate(rate, 44.01), 6000)
+  assert.equal(incomeForRate(rate, 44.01), null) // นอกช่วง → null ไม่ใช่ราคาฐาน
+  assert.equal(incomeForRate(rate, 39.94), null)
   assert.equal(incomeForRate(rate, null), 6000)
+  assert.equal(incomeForRate({ income: 6000, surcharges: [] }, 39.94), 6000) // ไม่มีตารางช่วง → ราคาฐาน
 })
 test('validateIncomeInput', () => {
   assert.equal(validateIncomeInput([], null), 'กรุณากรอกราคา')
@@ -135,6 +137,17 @@ test('groupMissing: hasRate เมื่อมีอัตราตรง key', 
     jobs: [job({ fuelPrice: 41.44 })] })
   assert.equal(r.income[0].status, 'hasRate')
   assert.deepEqual(r.income[0].suggestedRanges, [])
+})
+test('groupMissing: noRange เมื่อมีอัตราแต่ราคาน้ำมันบางงานไม่อยู่ในช่วงใด', () => {
+  const key = incomeKey('outbound', '20DC', 'f1', 'c1')
+  const ranges = new Map([[key, [{ fuelPriceMin: 42.01, fuelPriceMax: 44.01 }]]])
+  const r = groupMissing({ ...base, incomeRateKeys: new Set([key]), incomeRateRanges: ranges,
+    jobs: [job({ id: 'a', fuelPrice: 43.54 }), job({ id: 'b', fuelPrice: 39.94 })] })
+  assert.equal(r.income[0].status, 'noRange')
+  // ครอบทุกงาน / ราคาน้ำมันไม่มี → ยังเป็น hasRate
+  const ok = groupMissing({ ...base, incomeRateKeys: new Set([key]), incomeRateRanges: ranges,
+    jobs: [job({ id: 'a', fuelPrice: 43.54 }), job({ id: 'b', fuelPrice: null })] })
+  assert.equal(ok.income[0].status, 'hasRate')
 })
 test('groupMissing: incomplete ระบุช่องที่ขาด', () => {
   const r = groupMissing({ ...base, jobs: [job({ customerId: null, factoryLocationId: null })] })

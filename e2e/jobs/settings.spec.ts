@@ -385,6 +385,29 @@ test.describe.serial('อัตราค่าขนส่ง — CRUD', () => {
     await expect(surchargeModal.getByText('ช่วงราคาน้ำมัน', { exact: true })).toBeVisible()
     await expect(surchargeModal.getByText('30.00-34.99')).toBeVisible({ timeout: 5_000 })
     await expect(surchargeModal.getByText('35.00-39.99')).toBeVisible()
+
+    // แก้ใน modal: เพิ่มช่วงถัดไป (ระบบเติม 40.00-44.99 / 11,000 ให้) + แก้ราคาแถวแรก
+    await surchargeModal.getByTestId('fuel-edit-btn').click()
+    await surchargeModal.getByTestId('fuel-edit-add').click()
+    await expect(surchargeModal.getByTestId('fuel-edit-min').nth(2)).toHaveValue('40.00')
+    await expect(surchargeModal.getByTestId('fuel-edit-max').nth(2)).toHaveValue('44.99')
+    await expect(surchargeModal.getByTestId('fuel-edit-price').nth(2)).toHaveValue('11,000')
+
+    // ทับกัน → บันทึกไม่ได้
+    const newMin = surchargeModal.getByTestId('fuel-edit-min').nth(2)
+    await newMin.fill('39')
+    await expect(surchargeModal.getByRole('alert')).toContainText('ทับกับ')
+    await expect(surchargeModal.getByTestId('fuel-edit-save')).toBeDisabled()
+    await newMin.fill('40')
+
+    const firstPrice = surchargeModal.getByTestId('fuel-edit-price').first()
+    await firstPrice.fill('9800')
+    await surchargeModal.getByTestId('fuel-edit-save').click()
+    await expect(page.getByText('บันทึกช่วงราคาน้ำมันแล้ว')).toBeVisible({ timeout: 5_000 })
+
+    await expect(surchargeModal.getByText('40.00-44.99')).toBeVisible()
+    await expect(surchargeModal.getByText('11,000')).toBeVisible()
+    await expect(surchargeModal.getByText('9,800')).toBeVisible()
   })
 
   test('Case 5: ลบอัตราค่าขนส่ง → หายออกจากตาราง', async ({ page }) => {

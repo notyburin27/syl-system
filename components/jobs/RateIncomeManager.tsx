@@ -156,7 +156,10 @@ export default function RateIncomeManager() {
       key: 'income',
       width: 110,
       align: 'right' as const,
-      render: (_: unknown, r: RateIncome) => effectiveIncome(r, fuelPrice?.pricePerLiter ?? null).toLocaleString(),
+      render: (_: unknown, r: RateIncome) => {
+        const v = effectiveIncome(r, fuelPrice?.pricePerLiter ?? null)
+        return v === null ? <Typography.Text type="danger">ไม่มีช่วง</Typography.Text> : v.toLocaleString()
+      },
     },
     {
       title: 'จัดการ', key: 'actions', width: 120,
@@ -258,10 +261,17 @@ export default function RateIncomeManager() {
       <FuelRateViewModal
         open={!!surchargeTarget}
         onClose={() => setSurchargeTarget(null)}
+        rateId={surchargeTarget?.id ?? null}
         rateLabel={surchargeTarget ? `${getJobTypeLabel(surchargeTarget.jobType)} / ${surchargeTarget.size} / ${surchargeTarget.factoryLocation.name} / ${surchargeTarget.customer.name}` : ''}
         baseIncome={surchargeTarget?.income ?? 0}
         surcharges={surchargeTarget?.fuelSurcharges ?? []}
         fuelPrice={fuelPrice?.pricePerLiter ?? null}
+        onSaved={(updated) => {
+          setSurchargeTarget((prev) =>
+            prev ? { ...prev, income: Number(updated.income), fuelSurcharges: updated.fuelSurcharges } : prev
+          )
+          fetchRates()
+        }}
       />
 
       <FuelRateUploadModal

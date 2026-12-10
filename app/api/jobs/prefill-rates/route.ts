@@ -57,6 +57,7 @@ export async function POST(req: Request) {
     });
 
     let incomeFilled = 0;
+    let incomeOutOfRange = 0;
     let driverWageFilled = 0;
     const updates: { id: string; data: { income?: number; driverWage?: number } }[] = [];
 
@@ -95,18 +96,23 @@ export async function POST(req: Request) {
             `${job.jobType}|${rateSize}|${job.factoryLocationId}|${job.customerId}`
           );
           if (rate) {
-            let surcharge = 0;
+            let surcharge: number | null = 0;
             if (rate.fuelSurcharges.length > 0) {
               const price = fuelPriceAt(job.jobDate);
               if (price !== null) {
                 const matched = rate.fuelSurcharges.find(
                   (s) => price >= Number(s.fuelPriceMin) && price < Number(s.fuelPriceMax)
                 );
-                if (matched) surcharge = Number(matched.surcharge);
+                // ไม่อยู่ในช่วงใด → ปล่อยว่าง (ราคาฐานคือราคาของช่วงอื่น ใช้แทนไม่ได้)
+                surcharge = matched ? Number(matched.surcharge) : null;
               }
             }
-            data.income = Number(rate.income) + surcharge;
-            incomeFilled++;
+            if (surcharge === null) {
+              incomeOutOfRange++;
+            } else {
+              data.income = Number(rate.income) + surcharge;
+              incomeFilled++;
+            }
           }
         }
 
@@ -205,6 +211,7 @@ export async function POST(req: Request) {
       scanned: jobs.length,
       updated: updates.length,
       incomeFilled,
+      incomeOutOfRange,
       driverWageFilled,
       absorbed: absorbIds.length,
     });

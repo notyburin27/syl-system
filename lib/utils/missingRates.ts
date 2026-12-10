@@ -3,7 +3,8 @@ import { getPairedSize, isTowingJobType } from '@/types/job'
 
 export interface FuelRange { fuelPriceMin: number; fuelPriceMax: number }
 export interface PricedRange extends FuelRange { price: number }
-export type MissingStatus = 'noRate' | 'hasRate' | 'incomplete'
+// noRange = มีอัตราแล้วแต่ราคาน้ำมันของบางงานไม่อยู่ในช่วงใด (เฉพาะค่าขนส่ง)
+export type MissingStatus = 'noRate' | 'noRange' | 'hasRate' | 'incomplete'
 export type MissingField = 'customer' | 'factory' | 'size'
 
 export interface MissingJobInput {
@@ -138,11 +139,14 @@ export function buildIncomeRateData(
   }
 }
 
-export function incomeForRate(rate: { income: number; surcharges: Surcharge[] }, fuelPrice: number | null): number {
-  if (fuelPrice === null) return rate.income
+/** null = มีตารางช่วงแต่ราคาน้ำมันไม่อยู่ในช่วงใด (ต้องเพิ่มช่วงก่อน ห้ามใช้ราคาฐานแทน) */
+export function incomeForRate(rate: { income: number; surcharges: Surcharge[] }, fuelPrice: number | null): number | null {
+  if (fuelPrice === null || rate.surcharges.length === 0) return rate.income
   const hit = rate.surcharges.find((s) => s.fuelPriceMin <= fuelPrice && fuelPrice < s.fuelPriceMax)
-  return hit ? rate.income + hit.surcharge : rate.income
+  return hit ? rate.income + hit.surcharge : null
 }
+
+const inAnyRange = (ranges: FuelRange[], p: number) => ranges.some((r) => r.fuelPriceMin <= p && p < r.fuelPriceMax)
 
 export function validateIncomeInput(ranges: PricedRange[], basePrice: number | null): string | null {
   if (ranges.length === 0 && basePrice === null) return 'กรุณากรอกราคา'
@@ -183,7 +187,7 @@ export function checkEditedRanges(
   return null
 }
 
-const STATUS_ORDER: Record<MissingStatus, number> = { noRate: 0, hasRate: 1, incomplete: 2 }
+const STATUS_ORDER: Record<MissingStatus, number> = { noRate: 0, noRange: 1, hasRate: 2, incomplete: 3 }
 
 const toView = (j: MissingJobInput): MissingJobView => ({
   id: j.id, jobNumber: j.jobNumber, jobDate: j.jobDate,
@@ -208,6 +212,8 @@ export function groupMissing(input: {
   incomeRateKeys: Set<string>
   wageRateKeys: Set<string>
   customerRanges: (customerId: string, jobType: string) => FuelRange[] | null
+  /** ช่วงราคาน้ำมันของอัตราค่าขนส่งตาม incomeKey — ไม่ส่ง = ไม่ตรวจ noRange */
+  incomeRateRanges?: Map<string, FuelRange[]>
 }): MissingRatesData {
   const counted = input.jobs
     .filter((j) => !j.isCancelled && j.jobType !== 'advance' && j.jobType !== 'noJob' && j.pairRole !== 'secondary')
@@ -238,6 +244,10 @@ export function groupMissing(input: {
   const income: IncomeGroup[] = [...incomeBuckets.values()].map((b) => {
     const prices = b.jobs.map((j) => j.fuelPrice)
     const known = prices.filter((p): p is number => p !== null)
+    const rateRanges = input.incomeRateRanges?.get(b.key)
+    if (b.status === 'hasRate' && rateRanges?.length && known.some((p) => !inAnyRange(rateRanges, p))) {
+      b.status = 'noRange'
+    }
     const sug = b.status === 'noRate'
       ? suggestIncomeRanges(prices, input.customerRanges(b.sample.customerId!, b.sample.jobType))
       : { ranges: [], hasMissingFuelPrice: false }

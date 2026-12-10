@@ -52,7 +52,11 @@ export async function POST(req: Request) {
         const matched = rate.fuelSurcharges.find(
           (s) => fuelPrice! >= Number(s.fuelPriceMin) && fuelPrice! < Number(s.fuelPriceMax)
         );
-        if (matched) surcharge = Number(matched.surcharge);
+        // ไม่อยู่ในช่วงใด → ไม่เติม (ราคาฐานคือราคาของช่วงอื่น ใช้แทนไม่ได้)
+        if (!matched) {
+          return NextResponse.json({ income: null, baseIncome, fuelPrice, outOfFuelRange: true });
+        }
+        surcharge = Number(matched.surcharge);
       }
     }
 
