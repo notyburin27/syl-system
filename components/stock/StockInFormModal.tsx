@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { Modal, Form, Select, InputNumber, DatePicker, Input, App } from 'antd'
 import type { Product, StockIn } from '@/types/stock'
 import dayjs from 'dayjs'
+import { moneyInputProps } from '@/lib/utils/money'
 
 interface StockInFormModalProps {
   open: boolean
@@ -113,11 +114,10 @@ export default function StockInFormModal({ open, stockIn, onClose, onSuccess }: 
           rules={[{ required: true, message: 'กรุณากรอกราคาซื้อ' }]}
         >
           <InputNumber
-            min={0}
+            {...moneyInputProps}
             step={0.01}
             style={{ width: '100%' }}
             placeholder="0.00"
-            formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
           />
         </Form.Item>
 

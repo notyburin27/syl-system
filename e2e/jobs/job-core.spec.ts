@@ -179,8 +179,8 @@ test.describe.serial('Job core — ยกเลิก / ลบ / โอน / ย
     await freshLoaded
     const modal = page.getByRole('dialog')
     await expect(modal).toBeVisible()
-    await expect(modal.locator('#income')).toHaveValue('5000')
-    await expect(modal.locator('#driverWage')).toHaveValue('800')
+    await expect(modal.locator('#income')).toHaveValue('5000.00')
+    await expect(modal.locator('#driverWage')).toHaveValue('800.00')
     await expect(modal.getByTestId('job-prefill-btn')).toBeVisible()
 
     await modal.getByTestId('job-cancel-checkbox').check()

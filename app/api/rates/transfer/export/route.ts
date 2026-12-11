@@ -35,7 +35,7 @@ export async function GET(req: Request) {
     ]),
   ];
 
-  const buf = await writeRowsToBuffer(rows, "rate-transfer");
+  const buf = await writeRowsToBuffer(rows, "rate-transfer", { moneyColumns: [3, 4] });
 
   return new NextResponse(new Uint8Array(buf), {
     headers: {

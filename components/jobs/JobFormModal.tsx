@@ -33,6 +33,44 @@ import type { Job, Customer, Location, JobTransfer, JobTowingLink, TowingJobSumm
 import { JOB_TYPES, SIZE_OPTIONS, NO_JOB_REASONS, isTowingJobType, getPairedSize } from "@/types/job";
 import { isAutoNumberJobType, validateJobNumber } from "@/lib/utils/jobNumber";
 import QuickAddModal from "./QuickAddModal";
+import { formatMoney, formatSignedMoney } from "@/lib/utils/money";
+
+// ช่องเงินในฟอร์ม (ไม่รวมลิตร/ไมล์) — แสดงทศนิยม 2 ตำแหน่งเสมอ เช่น 1500 → "1500.00"
+// ไม่ใส่ comma เพราะช่องเป็น text ที่ validate ด้วย Number()
+const MONEY_FIELDS = [
+  "income",
+  "driverWage",
+  "estimatedPickupFee",
+  "estimatedReturnFee",
+  "actualTransferPrev",
+  "advance",
+  "toll",
+  "pickupFee",
+  "returnFee",
+  "liftFee",
+  "storageFee",
+  "tire",
+  "other",
+  "fuelCashAmount",
+  "fuelCreditAmount",
+];
+
+const toMoneyInput = (v: unknown) => {
+  if (v === null || v === undefined || String(v).trim() === "") return v;
+  const n = Number(v);
+  return isNaN(n) ? v : n.toFixed(2);
+};
+
+/** ช่องแสดงยอดเงินแบบอ่านอย่างเดียวที่ผูกกับ Form.Item name (value มาจาก form) */
+function MoneyDisplayInput({ value }: { value?: unknown }) {
+  return (
+    <Input
+      disabled
+      styles={{ input: { textAlign: "right" } }}
+      value={value === null || value === undefined || value === "" ? "" : formatMoney(value as number | string, "")}
+    />
+  );
+}
 
 interface JobFormModalProps {
   open: boolean;
@@ -237,26 +275,26 @@ export default function JobFormModal({
           pickupLocationId: job.pickupLocationId || undefined,
           factoryLocationId: job.factoryLocationId || undefined,
           returnLocationId: job.returnLocationId || undefined,
-          income: job.income,
-          driverWage: job.driverWage,
-          estimatedPickupFee: estimatedPickup,
-          estimatedReturnFee: estimatedReturn,
+          income: toMoneyInput(job.income),
+          driverWage: toMoneyInput(job.driverWage),
+          estimatedPickupFee: toMoneyInput(estimatedPickup),
+          estimatedReturnFee: toMoneyInput(estimatedReturn),
           estimatedTransfer: estimated,
           actualTransferPrev: job.actualTransferPrev,
-          advance: job.advance,
-          toll: job.toll,
-          pickupFee: job.pickupFee,
-          returnFee: job.returnFee,
-          liftFee: job.liftFee,
-          storageFee: job.storageFee,
-          tire: job.tire,
-          other: job.other,
+          advance: toMoneyInput(job.advance),
+          toll: toMoneyInput(job.toll),
+          pickupFee: toMoneyInput(job.pickupFee),
+          returnFee: toMoneyInput(job.returnFee),
+          liftFee: toMoneyInput(job.liftFee),
+          storageFee: toMoneyInput(job.storageFee),
+          tire: toMoneyInput(job.tire),
+          other: toMoneyInput(job.other),
           mileage: job.mileage,
           fuelOfficeLiters: job.fuelOfficeLiters,
           fuelCashLiters: job.fuelCashLiters,
-          fuelCashAmount: job.fuelCashAmount,
+          fuelCashAmount: toMoneyInput(job.fuelCashAmount),
           fuelCreditLiters: job.fuelCreditLiters,
-          fuelCreditAmount: job.fuelCreditAmount,
+          fuelCreditAmount: toMoneyInput(job.fuelCreditAmount),
           remarks: job.remarks,
           noJobReason: job.noJobReason || undefined,
           clearStatus: job.clearStatus,
@@ -320,6 +358,7 @@ export default function JobFormModal({
       const str = String(rawValue ?? "").trim();
       if (str !== "" && isNaN(Number(str))) return; // invalid number, don't save
       value = parseNumber(rawValue);
+      if (MONEY_FIELDS.includes(field) && value !== null) form.setFieldValue(field, toMoneyInput(value));
     } else if (field === "jobDate") {
       if (rawValue) {
         const selectedMonth = rawValue.format("YYYY-MM");
@@ -458,7 +497,7 @@ export default function JobFormModal({
       if (sendReturn && data.returnFee !== null) feeUpdates.estimatedReturnFee = data.returnFee;
 
       if (Object.keys(feeUpdates).length > 0) {
-        form.setFieldsValue(feeUpdates);
+        form.setFieldsValue(Object.fromEntries(Object.entries(feeUpdates).map(([k, v]) => [k, toMoneyInput(v)])));
         const currentPickup = feeUpdates.estimatedPickupFee ?? Number(form.getFieldValue("estimatedPickupFee") || 0);
         const currentReturn = feeUpdates.estimatedReturnFee ?? Number(form.getFieldValue("estimatedReturnFee") || 0);
         const estimated = currentPickup + currentReturn;
@@ -590,7 +629,7 @@ export default function JobFormModal({
         jobType: targetJob.jobType,
       });
       setCarryOverOpen(false);
-      message.success(`ยกยอด ${amount.toLocaleString()} บาท → ${targetJob.jobNumber} เรียบร้อย`);
+      message.success(`ยกยอด ${formatMoney(amount)} บาท → ${targetJob.jobNumber} เรียบร้อย`);
     } catch {
       message.error("ยกยอดล้มเหลว");
     } finally {
@@ -1030,7 +1069,7 @@ export default function JobFormModal({
             <Input
               size="small"
               key={`${t.id}-${amt}`}
-              defaultValue={amt === 0 ? "" : amt}
+              defaultValue={amt === 0 ? "" : amt.toFixed(2)}
               disabled={isInputDisabled}
               onBlur={(e) => {
                 const raw = e.target.value.trim();
@@ -1421,12 +1460,12 @@ export default function JobFormModal({
                 </Col>
                 <Col span={3}>
                   <Form.Item label="คาดการณ์โอน" name="estimatedTransfer" rules={[numberRule]}>
-                    <Input disabled styles={{ input: { textAlign: "right" } }} />
+                    <MoneyDisplayInput />
                   </Form.Item>
                 </Col>
                 <Col span={3}>
                   <Form.Item label="ยกยอด" name="actualTransferPrev">
-                    <Input disabled styles={{ input: { textAlign: "right" } }} />
+                    <MoneyDisplayInput />
                   </Form.Item>
                 </Col>
                 <Col span={3}>
@@ -1442,16 +1481,14 @@ export default function JobFormModal({
                       value={
                         !driverOverall && !isCancelled
                           ? "-"
-                          : difference > 0
-                            ? `+${Math.round(difference)}`
-                            : String(Math.round(difference))
+                          : formatSignedMoney(difference)
                       }
                     />
                   </Form.Item>
                 </Col>
                 <Col span={3}>
                   <Form.Item label="รวมยอดโอน">
-                    <Input disabled styles={{ input: { textAlign: "right" } }} value={completedTransferSum ? totalTransfer : "-"} />
+                    <Input disabled styles={{ input: { textAlign: "right" } }} value={completedTransferSum ? formatMoney(totalTransfer) : "-"} />
                   </Form.Item>
                 </Col>
                 {/* ปุ่มยกยอด หรือ chip job ที่ยกยอดไปแล้ว */}
@@ -1553,7 +1590,7 @@ export default function JobFormModal({
                         size="small"
                         disabled
                         styles={{ input: { textAlign: "right" } }}
-                        value={Math.abs(Math.round(difference))}
+                        value={formatMoney(Math.abs(Math.round(difference)))}
                       />
                     </Form.Item>
                   </Col>
@@ -1628,7 +1665,7 @@ export default function JobFormModal({
                 <Col span={3}>{numberInput("other", "อื่นๆ", isAdvance || isTowingLinked, false, "#FFF3C4")}</Col>
                 <Col span={3}>
                   <Form.Item label="รวมคนรถปิดงาน">
-                    <Input disabled styles={{ input: { textAlign: "right" } }} value={driverOverall || "-"} />
+                    <Input disabled styles={{ input: { textAlign: "right" } }} value={driverOverall ? formatMoney(driverOverall) : "-"} />
                   </Form.Item>
                 </Col>
               </Row>

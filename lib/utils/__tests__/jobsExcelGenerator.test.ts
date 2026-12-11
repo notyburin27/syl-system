@@ -138,3 +138,17 @@ test('ไม่ใช่ ADMIN (ไม่มีคอลัมน์ค่าข
   assert.equal(border(FIRST_DATA_ROW, col('ไมล์รถ')).left?.style, 'medium')
   assert.equal(border(FIRST_DATA_ROW, col('ยกยอด')).right?.style, 'medium')
 })
+
+test('คอลัมน์เงินใช้ทศนิยม 2 ตำแหน่ง (#,##0.00) ส่วนลิตรยังเป็น #,##0', async () => {
+  const { ws, col } = await build()
+  const fmt = (row: number, header: string) => ws.getRow(row).getCell(col(header)).numFmt
+  for (const h of ['ค่าขนส่ง', 'ค่าเที่ยวคนขับ', 'ค่าทางด่วน', 'ค่าคืนตู้', 'รวมคนรถปิดงาน', 'น้ำมันสด (฿)', 'โอนครั้งที่ 1', 'รวมยอดโอน', 'ส่วนต่าง']) {
+    assert.equal(fmt(FIRST_DATA_ROW, h), '#,##0.00', `แถวข้อมูล ${h}`)
+  }
+  for (const h of ['ค่าขนส่ง', 'ค่าทางด่วน', 'รวมยอดโอน']) {
+    assert.equal(fmt(TOTAL_ROW, h), '#,##0.00', `แถวรวม ${h}`)
+  }
+  assert.equal(ws.getRow(FIRST_SUMMARY_ROW).getCell(7).numFmt, '#,##0.00') // ยอดแบ่ง 55%
+  assert.equal(fmt(FIRST_DATA_ROW, 'น้ำมัน OFF (ลิตร)'), '#,##0')
+  assert.equal(fmt(TOTAL_ROW, 'น้ำมัน OFF (ลิตร)'), '#,##0')
+})

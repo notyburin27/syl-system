@@ -8,6 +8,7 @@ import { vehicleNumberError } from '@/lib/utils/vehicleNumber'
 import type { Driver, DriverBankAccount } from '@/types/job'
 import dayjs from 'dayjs'
 import buddhistEra from 'dayjs/plugin/buddhistEra'
+import { formatMoney, moneyInputProps } from '@/lib/utils/money'
 dayjs.extend(buddhistEra)
 
 export default function DriverManager({ isAdmin }: { isAdmin: boolean }) {
@@ -350,7 +351,7 @@ export default function DriverManager({ isAdmin }: { isAdmin: boolean }) {
             key: 'baseSalary',
             align: 'right' as const,
             render: (v: number | null) =>
-              v != null ? Number(v).toLocaleString('th-TH', { minimumFractionDigits: 0 }) : '-',
+              formatMoney(v),
           },
         ]
       : []),
@@ -517,10 +518,8 @@ export default function DriverManager({ isAdmin }: { isAdmin: boolean }) {
               <InputNumber
                 id="driver-base-salary"
                 style={{ width: '100%' }}
-                min={0}
+                {...moneyInputProps}
                 step={1000}
-                formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                parser={(v) => Number(`${v}`.replace(/,/g, '')) as 0}
                 placeholder="ฐานเงินเดือน (บาท)"
               />
             </Form.Item>

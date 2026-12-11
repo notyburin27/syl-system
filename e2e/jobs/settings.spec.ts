@@ -391,7 +391,7 @@ test.describe.serial('อัตราค่าขนส่ง — CRUD', () => {
     await surchargeModal.getByTestId('fuel-edit-add').click()
     await expect(surchargeModal.getByTestId('fuel-edit-min').nth(2)).toHaveValue('40.00')
     await expect(surchargeModal.getByTestId('fuel-edit-max').nth(2)).toHaveValue('44.99')
-    await expect(surchargeModal.getByTestId('fuel-edit-price').nth(2)).toHaveValue('11,000')
+    await expect(surchargeModal.getByTestId('fuel-edit-price').nth(2)).toHaveValue('11,000.00')
 
     // ทับกัน → บันทึกไม่ได้
     const newMin = surchargeModal.getByTestId('fuel-edit-min').nth(2)

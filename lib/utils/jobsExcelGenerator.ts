@@ -4,6 +4,7 @@ import type { Job } from '@/types/job'
 import { JOB_TYPES, getNoJobReasonLabel } from '@/types/job'
 import dayjs from 'dayjs'
 import 'dayjs/locale/th'
+import { MONEY_FMT } from './money'
 
 dayjs.locale('th')
 
@@ -109,8 +110,10 @@ function noJobLabel(job: Job): string {
 type ColumnSpec = {
   header: string
   width: number
-  /** ใส่ number format #,##0 และรวมยอดในแถวสรุป */
+  /** ใส่ number format #,##0 (ลิตร) — ถ้าเป็นเงินใส่ money ด้วยเพื่อใช้ #,##0.00 */
   numeric?: boolean
+  /** คอลัมน์ราคา/ยอดเงิน → ทศนิยม 2 ตำแหน่ง (#,##0.00) */
+  money?: boolean
   /** รวมยอดท้ายตาราง (=SUM ของช่วงข้อมูล) */
   sum?: boolean
   /** ขอบเข้ม (medium) เพื่อแยกคอลัมน์/กลุ่มคอลัมน์ออกจากกันในทุกแถว */
@@ -129,35 +132,36 @@ function buildColumns(isAdmin: boolean, maxTransfers: number): ColumnSpec[] {
     { header: 'สถานที่คืนตู้', width: 16.2 },
     ...(isAdmin
       ? [
-          { header: 'ค่าขนส่ง', width: 11.7, numeric: true, sum: true, strongBorder: 'both' as const },
-          { header: 'ค่าเที่ยวคนขับ', width: 12, numeric: true, sum: true, strongBorder: 'both' as const },
+          { header: 'ค่าขนส่ง', width: 11.7, numeric: true, money: true, sum: true, strongBorder: 'both' as const },
+          { header: 'ค่าเที่ยวคนขับ', width: 12, numeric: true, money: true, sum: true, strongBorder: 'both' as const },
         ]
       : []),
-    { header: 'เบิกล่วงหน้า', width: 11.5, numeric: true, sum: true },
-    { header: 'ค่าทางด่วน', width: 11.5, numeric: true, sum: true },
-    { header: 'ค่ารับตู้', width: 9.5, numeric: true, sum: true },
-    { header: 'ค่าคืนตู้', width: 9.5, numeric: true, sum: true },
-    { header: 'ค่ายกตู้', width: 9.5, numeric: true, sum: true },
-    { header: 'ค่าฝากตู้', width: 9.5, numeric: true, sum: true },
-    { header: 'ค่ายาง', width: 9.5, numeric: true, sum: true },
-    { header: 'อื่นๆ', width: 9.5, numeric: true, sum: true },
-    { header: 'รวมคนรถปิดงาน', width: 17, numeric: true, sum: true, strongBorder: 'both' },
+    { header: 'เบิกล่วงหน้า', width: 11.5, numeric: true, money: true, sum: true },
+    { header: 'ค่าทางด่วน', width: 11.5, numeric: true, money: true, sum: true },
+    { header: 'ค่ารับตู้', width: 9.5, numeric: true, money: true, sum: true },
+    { header: 'ค่าคืนตู้', width: 9.5, numeric: true, money: true, sum: true },
+    { header: 'ค่ายกตู้', width: 9.5, numeric: true, money: true, sum: true },
+    { header: 'ค่าฝากตู้', width: 9.5, numeric: true, money: true, sum: true },
+    { header: 'ค่ายาง', width: 9.5, numeric: true, money: true, sum: true },
+    { header: 'อื่นๆ', width: 9.5, numeric: true, money: true, sum: true },
+    { header: 'รวมคนรถปิดงาน', width: 17, numeric: true, money: true, sum: true, strongBorder: 'both' },
     { header: 'หมายเหตุ', width: 20 },
     // ไมล์รถ → น้ำมันเครดิต (฿) เป็นกลุ่มเดียวกัน ตีกรอบเข้มรอบกลุ่ม
     { header: 'ไมล์รถ', width: 10.2, strongBorder: 'left' },
     { header: 'น้ำมัน OFF (ลิตร)', width: 12.2, numeric: true, sum: true },
     { header: 'น้ำมันสด (ลิตร)', width: 12.2 },
-    { header: 'น้ำมันสด (฿)', width: 13 },
+    { header: 'น้ำมันสด (฿)', width: 13, money: true },
     { header: 'น้ำมันเครดิต (ลิตร)', width: 18 },
-    { header: 'น้ำมันเครดิต (฿)', width: 16, strongBorder: 'right' },
-    { header: 'ยกยอด', width: 11.5, numeric: true, sum: true, strongBorder: 'both' },
+    { header: 'น้ำมันเครดิต (฿)', width: 16, money: true, strongBorder: 'right' },
+    { header: 'ยกยอด', width: 11.5, numeric: true, money: true, sum: true, strongBorder: 'both' },
     ...Array.from({ length: maxTransfers }, (_, i) => ({
       header: `โอนครั้งที่ ${i + 1}`,
       width: 11.7,
       numeric: true,
+      money: true,
     })),
-    { header: 'รวมยอดโอน', width: 12, numeric: true, sum: true },
-    { header: 'ส่วนต่าง', width: 10, numeric: true },
+    { header: 'รวมยอดโอน', width: 12, numeric: true, money: true, sum: true },
+    { header: 'ส่วนต่าง', width: 10, numeric: true, money: true },
     { header: 'ยกยอดไป', width: 14 },
     { header: 'เคลียร์', width: 8 },
     { header: 'ยกเลิก', width: 8 },
@@ -327,8 +331,8 @@ function buildJobsWorksheet(
       if (i === 0) {
         cell.numFmt = DATE_FMT
         cell.alignment = { horizontal: 'center', vertical: 'middle' }
-      } else if (columns[i].numeric) {
-        cell.numFmt = NUM_FMT
+      } else if (columns[i].numeric || columns[i].money) {
+        cell.numFmt = columns[i].money ? MONEY_FMT : NUM_FMT
         cell.alignment = { horizontal: 'center', vertical: 'middle' }
       } else {
         cell.alignment = { vertical: 'middle' }
@@ -366,7 +370,7 @@ function buildJobsWorksheet(
       const otherPct = Math.round((1 - ratio) * 100)
       amountCell.value = { formula: `${incomeCol}${summaryLastRow}-(${incomeCol}${summaryLastRow}*${otherPct}/100)` }
     }
-    amountCell.numFmt = NUM_FMT
+    amountCell.numFmt = MONEY_FMT
     amountCell.font = { name: FONT_NAME, size: FONT_SIZE, bold: true }
     amountCell.alignment = { vertical: 'middle' }
 
@@ -392,7 +396,7 @@ function buildJobsWorksheet(
     if (col.sum) {
       const letter = ws.getColumn(i + 1).letter
       cell.value = { formula: `SUM(${letter}${FIRST_DATA_ROW}:${letter}${lastDataRow})` }
-      cell.numFmt = NUM_FMT
+      cell.numFmt = col.money ? MONEY_FMT : NUM_FMT
       cell.alignment = { horizontal: 'center', vertical: 'middle' }
     }
     cell.font = { name: FONT_NAME, size: FONT_SIZE, bold: true }
@@ -412,7 +416,7 @@ function buildJobsWorksheet(
   const fuelCashLitersColIdx = columns.findIndex((c) => c.header === 'น้ำมันสด (ลิตร)')
   const fuelCreditLitersColIdx = columns.findIndex((c) => c.header === 'น้ำมันเครดิต (ลิตร)')
 
-  const extraSummaryRow = (rowIdx: number, label: string, note: string, valueCol: number, formula: string) => {
+  const extraSummaryRow = (rowIdx: number, label: string, note: string, valueCol: number, formula: string, numFmt: string) => {
     const row = ws.getRow(rowIdx)
     row.height = 29
 
@@ -424,7 +428,7 @@ function buildJobsWorksheet(
 
     const valueCell = row.getCell(valueCol)
     valueCell.value = { formula }
-    valueCell.numFmt = NUM_FMT
+    valueCell.numFmt = numFmt
     valueCell.font = { name: FONT_NAME, size: FONT_SIZE, bold: true }
     valueCell.alignment = { horizontal: 'center', vertical: 'middle' }
 
@@ -444,6 +448,7 @@ function buildJobsWorksheet(
       '(เบิกล่วงหน้า+รวมคนรถปิดงาน+น้ำมันเงินสดบาท)',
       advanceColIdx + 1,
       `${advanceCol}${summaryLastRow}+${driverTotalCol}${summaryLastRow}+${fuelCashAmountCol}${summaryLastRow}`,
+      MONEY_FMT,
     )
   }
 
@@ -457,6 +462,7 @@ function buildJobsWorksheet(
       'ลิตร',
       fuelOfficeLitersColIdx + 1,
       `SUM(${fuelOfficeLitersCol}${FIRST_DATA_ROW}:${fuelOfficeLitersCol}${lastDataRow})+SUM(${fuelCashLitersCol}${FIRST_DATA_ROW}:${fuelCashLitersCol}${lastDataRow})+SUM(${fuelCreditLitersCol}${FIRST_DATA_ROW}:${fuelCreditLitersCol}${lastDataRow})`,
+      NUM_FMT,
     )
   }
 

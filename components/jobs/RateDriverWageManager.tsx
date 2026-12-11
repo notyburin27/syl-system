@@ -6,6 +6,7 @@ import { PlusOutlined, EditOutlined, DeleteOutlined, ImportOutlined, ExportOutli
 import ImportCSVModal from './ImportCSVModal'
 import type { Location } from '@/types/job'
 import { RATE_JOB_TYPES, SIZE_OPTIONS, getJobTypeLabel, isTowingJobType } from '@/types/job'
+import { formatMoney, moneyInputProps } from '@/lib/utils/money'
 
 interface RateDriverWage {
   id: string
@@ -183,7 +184,7 @@ export default function RateDriverWageManager() {
   const handleExport = () => {
     const headers = ['jobType', 'size', 'factoryLocationName', 'driverWage']
     const labels = ['ลักษณะงาน', 'SIZE', 'โรงงาน', 'ค่าเที่ยว']
-    const rows = filteredRates.map(r => [r.jobType, r.size, r.factoryLocation?.name ?? '', Number(r.driverWage)])
+    const rows = filteredRates.map(r => [r.jobType, r.size, r.factoryLocation?.name ?? '', Number(r.driverWage).toFixed(2)])
     const csv = [headers.join(','), labels.join(','), ...rows.map(r => r.join(','))].join('\n')
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
     const url = URL.createObjectURL(blob)
@@ -200,7 +201,7 @@ export default function RateDriverWageManager() {
     { title: 'ลักษณะงาน', dataIndex: 'jobType', key: 'jobType', width: 110, render: (v: string) => getJobTypeLabel(v) },
     { title: 'SIZE', dataIndex: 'size', key: 'size', width: 80 },
     { title: 'โรงงาน', key: 'factory', render: (_: unknown, r: RateDriverWage) => r.factoryLocation?.name ?? '-' },
-    { title: 'ค่าเที่ยว', dataIndex: 'driverWage', key: 'driverWage', width: 110, align: 'right' as const, render: (v: number) => Number(v).toLocaleString() },
+    { title: 'ค่าเที่ยว', dataIndex: 'driverWage', key: 'driverWage', width: 110, align: 'right' as const, render: (v: number) => formatMoney(v) },
     {
       title: 'จัดการ', key: 'actions', width: 90,
       render: (_: unknown, r: RateDriverWage) => (
@@ -296,7 +297,7 @@ export default function RateDriverWageManager() {
             </>
           )}
           <Form.Item name="driverWage" label="ค่าเที่ยว" rules={[{ required: true, message: 'กรุณากรอกค่าเที่ยว' }]}>
-            <InputNumber style={{ width: '100%' }} min={0} placeholder="0" data-testid="rate-driver-wage-amount-input" />
+            <InputNumber {...moneyInputProps} style={{ width: '100%' }} placeholder="0.00" data-testid="rate-driver-wage-amount-input" />
           </Form.Item>
         </Form>
       </Modal>
