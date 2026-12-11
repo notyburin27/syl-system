@@ -8,14 +8,11 @@ import type { DriverJobSummary } from '@/types/job'
 import dayjs from 'dayjs'
 import JobSearchModal from './JobSearchModal'
 import DriverSearchModal from './DriverSearchModal'
+import { formatMoney } from '@/lib/utils/money'
 
 const OTHER_GROUP_KEY = '__other__'
 
-function fmt(value: number) {
-  return value % 1 === 0
-    ? value.toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
-    : value.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-}
+const fmt = (value: number) => formatMoney(value)
 
 function JobTypeRow({
   label,

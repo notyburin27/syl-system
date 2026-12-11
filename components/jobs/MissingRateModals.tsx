@@ -6,21 +6,11 @@ import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { checkEditedRanges, type IncomeGroup, type WageGroup, type PricedRange } from '@/lib/utils/missingRates'
 import { getJobTypeLabel } from '@/types/job'
 import { fromStoredMax, nextFuelTableRow, prevFuelTableRow, toStoredMax } from '@/lib/utils/fuelRateExcel'
+import { formatMoney, moneyInputProps } from '@/lib/utils/money'
 
 // ระยะห่างระหว่างส่วนต่าง ๆ ใน modal
 const bodyStyle = { display: 'flex', flexDirection: 'column', gap: 20, marginTop: 16, marginBottom: 8 } as const
-const baht = (n: number) => n.toLocaleString('th-TH', { maximumFractionDigits: 2 })
-
-// ช่องกรอกจำนวนเงิน: คั่นหลักพัน
-export const moneyInputProps = {
-  min: 0,
-  formatter: (v: string | number | undefined) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, ','),
-  // ช่องว่างต้องคืน '' (rc-input-number มองเป็นค่าว่าง → onChange(null)); Number('') = 0 จะกลายเป็นราคา 0
-  parser: (v: string | undefined) => {
-    const t = (v ?? '').replace(/,/g, '').trim()
-    return (t === '' ? '' : Number(t)) as unknown as number
-  },
-}
+const baht = (n: number) => formatMoney(n)
 
 /** ข้อมูลกลุ่มเป็นตารางแถวเดียว — ไม่ส่ง customer (undefined) = ไม่มีคอลัมน์ลูกค้า (ค่าเที่ยวไม่ผูกลูกค้า) */
 function GroupInfo(props: {

@@ -43,7 +43,7 @@ export async function GET(req: Request) {
     }),
   ];
 
-  const buf = await writeRowsToBuffer(rows, "rate-income");
+  const buf = await writeRowsToBuffer(rows, "rate-income", { moneyColumns: [5] });
 
   return new NextResponse(new Uint8Array(buf), {
     headers: {

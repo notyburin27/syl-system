@@ -19,6 +19,7 @@ import {
 } from '@ant-design/icons'
 import { useRouter, useSearchParams } from 'next/navigation'
 import JobTableCell from './JobTableCell'
+import { formatMoney, formatSignedMoney } from '@/lib/utils/money'
 import JobFormModal from './JobFormModal'
 import LeaveManagerModal from './LeaveManagerModal'
 import PairJobModal from './PairJobModal'
@@ -597,7 +598,7 @@ export default function EditableJobTable({
         <JobTableCell
           value={amount}
           cellType="computed"
-          format={(v) => (v == null ? '-' : (v as number).toLocaleString('th-TH'))}
+          format={(v) => formatMoney(v as number | null)}
         />
       )
     },
@@ -799,7 +800,7 @@ export default function EditableJobTable({
             <JobTableCell
               value={isAdvanceType(row) ? null : computeTotal(row)}
               cellType="computed"
-              format={(v) => v == null ? '-' : (v as number).toLocaleString('th-TH')}
+              format={(v) => formatMoney(v as number | null)}
             />
           ),
         },
@@ -809,7 +810,7 @@ export default function EditableJobTable({
           width: 110,
           render: (_: unknown, row: RowData) => {
             const diff = isAdvanceType(row) ? null : computeDifference(row)
-            const rounded = diff == null ? null : Math.round(diff)
+            const rounded = diff == null ? null : Math.round(diff * 100) / 100
             return (
               <JobTableCell
                 value={diff}
@@ -821,12 +822,7 @@ export default function EditableJobTable({
                       ? '#cf1322'
                       : '#1677ff'
                 }
-                format={(v) => {
-                  if (v == null) return '-'
-                  const n = Math.round(v as number)
-                  const formatted = n.toLocaleString('th-TH')
-                  return n > 0 ? `+${formatted}` : formatted
-                }}
+                format={(v) => formatSignedMoney(v as number | null)}
               />
             )
           },

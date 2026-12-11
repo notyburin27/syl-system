@@ -221,16 +221,16 @@ test.describe.serial('QA feedback batch', () => {
 
     // พิมพ์ค่ารับตู้ → คาดการณ์โอน update ทันที (ยังไม่ blur)
     await pickup.fill('300')
-    await expect(transfer).toHaveValue('300', { timeout: 5_000 })
+    await expect(transfer).toHaveValue('300.00', { timeout: 5_000 })
 
     // พิมพ์ค่าคืนตู้ → รวมเป็น 500 ทันที
     await ret.fill('200')
-    await expect(transfer).toHaveValue('500', { timeout: 5_000 })
+    await expect(transfer).toHaveValue('500.00', { timeout: 5_000 })
 
     // คาดการณ์โอนเป็นช่องคำนวณ — พิมพ์ทับเองไม่ได้ และ sum ตามค่ารับ/คืนตู้เสมอ
     await expect(transfer).toBeDisabled()
     await pickup.fill('100')
-    await expect(transfer).toHaveValue('300', { timeout: 5_000 })
+    await expect(transfer).toHaveValue('300.00', { timeout: 5_000 })
   })
 
   // ─── Item 4 + 5 + 12: ส่วนต่างสี, น้ำมันสดรวมยอด, ปุ่มเคลียร์ ────────────
@@ -258,10 +258,10 @@ test.describe.serial('QA feedback batch', () => {
     await fuelCash.fill('250')
     // สีต้องคงอยู่หลังมีค่า (antd เปลี่ยนไปใช้ affix wrapper)
     await expect(fuelCash).toHaveCSS('background-color', 'rgb(255, 243, 196)')
-    await expect(driverOverall).toHaveValue('250', { timeout: 5_000 })
+    await expect(driverOverall).toHaveValue('250.00', { timeout: 5_000 })
 
     // Item 4: ส่วนต่างเป็นบวก → พื้นหลังฟ้าอ่อน + ตัวอักษรน้ำเงินสด
-    await expect(difference).toHaveValue('+250', { timeout: 5_000 })
+    await expect(difference).toHaveValue('+250.00', { timeout: 5_000 })
     await expect(difference).toHaveCSS('background-color', 'rgb(230, 244, 255)')
     await expect(difference).toHaveCSS('color', 'rgb(22, 119, 255)')
 

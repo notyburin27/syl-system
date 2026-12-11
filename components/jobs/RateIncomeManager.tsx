@@ -9,6 +9,7 @@ import type { Customer, Location } from '@/types/job'
 import { RATE_JOB_TYPES, SIZE_OPTIONS, getJobTypeLabel } from '@/types/job'
 import { effectiveIncome, displayRangeLabel } from '@/lib/utils/fuelRateExcel'
 import dayjs from 'dayjs'
+import { formatMoney, moneyInputProps } from '@/lib/utils/money'
 
 interface FuelSurcharge {
   id: string
@@ -158,7 +159,7 @@ export default function RateIncomeManager() {
       align: 'right' as const,
       render: (_: unknown, r: RateIncome) => {
         const v = effectiveIncome(r, fuelPrice?.pricePerLiter ?? null)
-        return v === null ? <Typography.Text type="danger">ไม่มีช่วง</Typography.Text> : v.toLocaleString()
+        return v === null ? <Typography.Text type="danger">ไม่มีช่วง</Typography.Text> : formatMoney(v)
       },
     },
     {
@@ -253,7 +254,7 @@ export default function RateIncomeManager() {
             </>
           )}
           <Form.Item name="income" label="ค่าขนส่ง" rules={[{ required: true, message: 'กรุณากรอกค่าขนส่ง' }]}>
-            <InputNumber style={{ width: '100%' }} min={0} placeholder="0" data-testid="rate-income-amount-input" />
+            <InputNumber {...moneyInputProps} style={{ width: '100%' }} placeholder="0.00" data-testid="rate-income-amount-input" />
           </Form.Item>
         </Form>
       </Modal>

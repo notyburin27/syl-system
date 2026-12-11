@@ -1,4 +1,5 @@
 import ExcelJS from "exceljs";
+import { MONEY_FMT } from "./money";
 
 /**
  * Helper อ่าน/เขียนไฟล์ Excel ด้วย exceljs
@@ -58,11 +59,23 @@ export async function readSheetAsObjects(buffer: ArrayBuffer): Promise<Record<st
   });
 }
 
-/** เขียน array ของ array เป็นไฟล์ xlsx (เทียบเท่า aoa_to_sheet + write) */
-export async function writeRowsToBuffer(rows: unknown[][], sheetName: string): Promise<Buffer> {
+/**
+ * เขียน array ของ array เป็นไฟล์ xlsx (เทียบเท่า aoa_to_sheet + write)
+ * moneyColumns = index คอลัมน์ (เริ่ม 0) ที่เป็นราคา → ใส่ format ทศนิยม 2 ตำแหน่งให้ cell ที่เป็นตัวเลข
+ */
+export async function writeRowsToBuffer(
+  rows: unknown[][],
+  sheetName: string,
+  opts?: { moneyColumns?: number[] }
+): Promise<Buffer> {
   const workbook = new ExcelJS.Workbook();
   const ws = workbook.addWorksheet(sheetName);
-  for (const row of rows) ws.addRow(row as ExcelJS.CellValue[]);
+  for (const row of rows) {
+    const added = ws.addRow(row as ExcelJS.CellValue[]);
+    for (const c of opts?.moneyColumns ?? []) {
+      if (typeof row[c] === "number") added.getCell(c + 1).numFmt = MONEY_FMT;
+    }
+  }
   const arrayBuffer = await workbook.xlsx.writeBuffer();
   return Buffer.from(arrayBuffer);
 }

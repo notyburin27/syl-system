@@ -6,7 +6,8 @@ import { writeRowsToBuffer } from "@/lib/utils/excel";
 import { buildFuelRateSheetRows, buildFuelRateFilename, FUEL_RATE_TEMPLATE_ROWS } from "@/lib/utils/fuelRateExcel";
 
 async function toXlsxResponse(rows: (string | number)[][], filename: string) {
-  const buf = await writeRowsToBuffer(rows, "fuel-rates");
+  // คอลัมน์ 3 = ค่าขนส่ง (FUEL_RATE_HEADERS)
+  const buf = await writeRowsToBuffer(rows, "fuel-rates", { moneyColumns: [3] });
   return new NextResponse(new Uint8Array(buf), {
     headers: {
       "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

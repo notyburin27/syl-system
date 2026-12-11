@@ -10,6 +10,7 @@ import {
 } from '@/lib/utils/fuelRateExcel'
 import { getJobTypeLabel } from '@/types/job'
 import type { Customer, Location } from '@/types/job'
+import { formatMoney } from '@/lib/utils/money'
 
 interface RateForUpload {
   id: string
@@ -162,7 +163,7 @@ export default function FuelRateUploadModal({
       align: 'right' as const,
       render: (v: number, r: { isBase: boolean }) => (
         <>
-          {v.toLocaleString()}
+          {formatMoney(v)}
           {r.isBase && <Typography.Text type="secondary" style={{ fontSize: 12 }}> (ราคาฐาน)</Typography.Text>}
         </>
       ),
@@ -197,7 +198,7 @@ export default function FuelRateUploadModal({
       align: 'right' as const,
       render: (v: number, r: PreviewRow) => (
         <>
-          {v.toLocaleString()}
+          {formatMoney(v)}
           {r.isBase && <Typography.Text type="secondary" style={{ fontSize: 12 }}> (ราคาฐาน)</Typography.Text>}
         </>
       ),

@@ -11,7 +11,7 @@ import {
   nextFuelTableRow,
   type FuelTableEditRow,
 } from '@/lib/utils/fuelRateExcel'
-import { moneyInputProps } from '@/components/jobs/MissingRateModals'
+import { formatMoney, moneyInputProps } from '@/lib/utils/money'
 
 interface FuelSurcharge {
   id: string
@@ -133,7 +133,7 @@ export default function FuelRateViewModal({
       key: 'income',
       align: 'right' as const,
       render: (_: unknown, s: FuelSurcharge) =>
-        (Number(baseIncome) + Number(s.surcharge)).toLocaleString(),
+        formatMoney(Number(baseIncome) + Number(s.surcharge)),
     },
   ]
 
@@ -238,7 +238,7 @@ export default function FuelRateViewModal({
               ? 'ยังไม่มีบันทึกราคาน้ำมัน — ใช้ราคาฐาน'
               : currentIncome == null
                 ? `⛽ ราคาน้ำมันปัจจุบัน ${fuelPrice.toFixed(2)} บาท/ลิตร ไม่อยู่ในช่วงใด — กด "แก้ไข" เพื่อเพิ่มช่วง`
-                : `⛽ ราคาน้ำมันปัจจุบัน ${fuelPrice.toFixed(2)} บาท/ลิตร → ค่าขนส่ง ${currentIncome.toLocaleString()} บาท (แถวที่ไฮไลต์)`}
+                : `⛽ ราคาน้ำมันปัจจุบัน ${fuelPrice.toFixed(2)} บาท/ลิตร → ค่าขนส่ง ${formatMoney(currentIncome)} บาท (แถวที่ไฮไลต์)`}
           </Typography.Text>
         </>
       )}

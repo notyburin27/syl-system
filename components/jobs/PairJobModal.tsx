@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Modal, Radio, Spin, Empty, App, Space } from 'antd'
+import { formatMoney } from '@/lib/utils/money'
 
 interface PairCandidate {
   id: string
@@ -29,8 +30,7 @@ interface PairJobModalProps {
   onSuccess: () => void
 }
 
-const fmt = (v: number | null | undefined) =>
-  v == null ? '—' : v.toLocaleString()
+const fmt = (v: number | null | undefined) => formatMoney(v, '—')
 
 export default function PairJobModal({
   open, job, isAdmin, onClose, onSuccess,

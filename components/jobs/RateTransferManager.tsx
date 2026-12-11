@@ -7,6 +7,7 @@ import ImportExcelModal from './ImportExcelModal'
 import type { Location } from '@/types/job'
 import { RATE_JOB_TYPES, SIZE_OPTIONS, getJobTypeLabel } from '@/types/job'
 import dayjs from 'dayjs'
+import { formatMoney, moneyInputProps } from '@/lib/utils/money'
 
 interface RateTransfer {
   id: string
@@ -126,8 +127,8 @@ export default function RateTransferManager() {
     { title: 'สถานที่', key: 'location', render: (_: unknown, r: RateTransfer) => r.location.name },
     { title: 'ลักษณะงาน', dataIndex: 'jobType', key: 'jobType', width: 110, render: (v: string) => getJobTypeLabel(v) },
     { title: 'SIZE', dataIndex: 'size', key: 'size', width: 80 },
-    { title: 'ค่ารับตู้', dataIndex: 'pickupFee', key: 'pickupFee', width: 100, align: 'right' as const, render: (v: number) => Number(v).toLocaleString() },
-    { title: 'ค่าคืนตู้', dataIndex: 'returnFee', key: 'returnFee', width: 100, align: 'right' as const, render: (v: number) => Number(v).toLocaleString() },
+    { title: 'ค่ารับตู้', dataIndex: 'pickupFee', key: 'pickupFee', width: 100, align: 'right' as const, render: (v: number) => formatMoney(v) },
+    { title: 'ค่าคืนตู้', dataIndex: 'returnFee', key: 'returnFee', width: 100, align: 'right' as const, render: (v: number) => formatMoney(v) },
     {
       title: 'จัดการ', key: 'actions', width: 90,
       render: (_: unknown, r: RateTransfer) => (
@@ -196,10 +197,10 @@ export default function RateTransferManager() {
             </>
           )}
           <Form.Item name="pickupFee" label="ค่ารับตู้" rules={[{ required: true, message: 'กรุณากรอกค่ารับตู้' }]}>
-            <InputNumber style={{ width: '100%' }} min={0} placeholder="0" data-testid="rate-transfer-pickup-fee-input" />
+            <InputNumber {...moneyInputProps} style={{ width: '100%' }} placeholder="0.00" data-testid="rate-transfer-pickup-fee-input" />
           </Form.Item>
           <Form.Item name="returnFee" label="ค่าคืนตู้" rules={[{ required: true, message: 'กรุณากรอกค่าคืนตู้' }]}>
-            <InputNumber style={{ width: '100%' }} min={0} placeholder="0" data-testid="rate-transfer-return-fee-input" />
+            <InputNumber {...moneyInputProps} style={{ width: '100%' }} placeholder="0.00" data-testid="rate-transfer-return-fee-input" />
           </Form.Item>
         </Form>
       </Modal>

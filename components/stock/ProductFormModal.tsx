@@ -5,6 +5,7 @@ import { Modal, Form, Input, InputNumber, Upload, App } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import type { UploadFile } from 'antd/es/upload'
 import type { Product } from '@/types/stock'
+import { moneyInputProps } from '@/lib/utils/money'
 
 interface ProductFormModalProps {
   open: boolean
@@ -109,11 +110,10 @@ export default function ProductFormModal({ open, product, onClose, onSuccess }: 
           rules={[{ required: true, message: 'กรุณากรอกราคาขาย' }]}
         >
           <InputNumber
-            min={0}
+            {...moneyInputProps}
             step={0.01}
             style={{ width: '100%' }}
             placeholder="0.00"
-            formatter={(value) => `${value}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
           />
         </Form.Item>
 

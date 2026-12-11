@@ -22,7 +22,7 @@ function JobTableCell({
   cellType,
   options,
   format,
-  precision = 0,
+  precision = 2, // ค่าเริ่มต้นเป็นเงิน → ทศนิยม 2 ตำแหน่ง (ไมล์ส่ง precision 0 เอง)
   dateFormat = 'DD/MM/YYYY',
   valueColor,
 }: CellProps) {
