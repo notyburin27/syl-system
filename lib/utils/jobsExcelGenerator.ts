@@ -27,6 +27,8 @@ const FONT_NAME = 'Angsana New'
 const FONT_SIZE = 16
 const TITLE_FONT_SIZE = 22
 const NUM_FMT = '#,##0'
+// ลิตรน้ำมันเก็บทศนิยม 2 ตำแหน่ง (Decimal(10,2)) — ใช้ #,##0 จะปัดเศษทิ้งตอนแสดง
+const LITER_FMT = '#,##0.00'
 const DATE_FMT = '[$-1070000]d/m/yy;@' // วันที่แบบไทย (d/m/yy)
 // เส้นบางสีเทาอ่อนในแถวข้อมูล (ตรงกับ "White, Background 1, Darker 15%" ของ Excel)
 const LIGHT_GRID_COLOR = { argb: 'FFD9D9D9' }
@@ -110,14 +112,22 @@ function noJobLabel(job: Job): string {
 type ColumnSpec = {
   header: string
   width: number
-  /** ใส่ number format #,##0 (ลิตร) — ถ้าเป็นเงินใส่ money ด้วยเพื่อใช้ #,##0.00 */
+  /** ใส่ number format #,##0 — ถ้าเป็นเงินใส่ money / ลิตรใส่ liters ด้วย */
   numeric?: boolean
   /** คอลัมน์ราคา/ยอดเงิน → ทศนิยม 2 ตำแหน่ง (#,##0.00) */
   money?: boolean
+  /** คอลัมน์ลิตรน้ำมัน → ทศนิยม 2 ตำแหน่ง (#,##0.00) */
+  liters?: boolean
   /** รวมยอดท้ายตาราง (=SUM ของช่วงข้อมูล) */
   sum?: boolean
   /** ขอบเข้ม (medium) เพื่อแยกคอลัมน์/กลุ่มคอลัมน์ออกจากกันในทุกแถว */
   strongBorder?: 'left' | 'right' | 'both'
+}
+
+function numFmtOf(col: ColumnSpec): string {
+  if (col.money) return MONEY_FMT
+  if (col.liters) return LITER_FMT
+  return NUM_FMT
 }
 
 function buildColumns(isAdmin: boolean, maxTransfers: number): ColumnSpec[] {
@@ -148,11 +158,11 @@ function buildColumns(isAdmin: boolean, maxTransfers: number): ColumnSpec[] {
     { header: 'หมายเหตุ', width: 20 },
     // ไมล์รถ → น้ำมันเครดิต (฿) เป็นกลุ่มเดียวกัน ตีกรอบเข้มรอบกลุ่ม
     { header: 'ไมล์รถ', width: 10.2, strongBorder: 'left' },
-    { header: 'น้ำมัน OFF (ลิตร)', width: 12.2, numeric: true, sum: true },
-    { header: 'น้ำมันสด (ลิตร)', width: 12.2 },
-    { header: 'น้ำมันสด (฿)', width: 13, money: true },
-    { header: 'น้ำมันเครดิต (ลิตร)', width: 18 },
-    { header: 'น้ำมันเครดิต (฿)', width: 16, money: true, strongBorder: 'right' },
+    { header: 'น้ำมัน OFF (ลิตร)', width: 12.2, numeric: true, liters: true, sum: true },
+    { header: 'น้ำมันสด (ลิตร)', width: 12.2, numeric: true, liters: true, sum: true },
+    { header: 'น้ำมันสด (฿)', width: 13, numeric: true, money: true, sum: true },
+    { header: 'น้ำมันเครดิต (ลิตร)', width: 18, numeric: true, liters: true, sum: true },
+    { header: 'น้ำมันเครดิต (฿)', width: 16, numeric: true, money: true, sum: true, strongBorder: 'right' },
     { header: 'ยกยอด', width: 11.5, numeric: true, money: true, sum: true, strongBorder: 'both' },
     ...Array.from({ length: maxTransfers }, (_, i) => ({
       header: `โอนครั้งที่ ${i + 1}`,
@@ -332,7 +342,7 @@ function buildJobsWorksheet(
         cell.numFmt = DATE_FMT
         cell.alignment = { horizontal: 'center', vertical: 'middle' }
       } else if (columns[i].numeric || columns[i].money) {
-        cell.numFmt = columns[i].money ? MONEY_FMT : NUM_FMT
+        cell.numFmt = numFmtOf(columns[i])
         cell.alignment = { horizontal: 'center', vertical: 'middle' }
       } else {
         cell.alignment = { vertical: 'middle' }
@@ -396,7 +406,7 @@ function buildJobsWorksheet(
     if (col.sum) {
       const letter = ws.getColumn(i + 1).letter
       cell.value = { formula: `SUM(${letter}${FIRST_DATA_ROW}:${letter}${lastDataRow})` }
-      cell.numFmt = col.money ? MONEY_FMT : NUM_FMT
+      cell.numFmt = numFmtOf(col)
       cell.alignment = { horizontal: 'center', vertical: 'middle' }
     }
     cell.font = { name: FONT_NAME, size: FONT_SIZE, bold: true }
@@ -411,7 +421,6 @@ function buildJobsWorksheet(
   // --- แถวสรุปพิเศษท้ายสุด: ยอดรวมโอนเงินให้ พขร + รวมเติมน้ำมันทั้งหมด ---
   const advanceColIdx = columns.findIndex((c) => c.header === 'เบิกล่วงหน้า')
   const driverTotalColIdx = columns.findIndex((c) => c.header === 'รวมคนรถปิดงาน')
-  const fuelCashAmountColIdx = columns.findIndex((c) => c.header === 'น้ำมันสด (฿)')
   const fuelOfficeLitersColIdx = columns.findIndex((c) => c.header === 'น้ำมัน OFF (ลิตร)')
   const fuelCashLitersColIdx = columns.findIndex((c) => c.header === 'น้ำมันสด (ลิตร)')
   const fuelCreditLitersColIdx = columns.findIndex((c) => c.header === 'น้ำมันเครดิต (ลิตร)')
@@ -438,16 +447,16 @@ function buildJobsWorksheet(
     noteCell.alignment = { horizontal: 'left', vertical: 'middle' }
   }
 
-  if (advanceColIdx >= 0 && driverTotalColIdx >= 0 && fuelCashAmountColIdx >= 0) {
+  if (advanceColIdx >= 0 && driverTotalColIdx >= 0) {
     const advanceCol = ws.getColumn(advanceColIdx + 1).letter
     const driverTotalCol = ws.getColumn(driverTotalColIdx + 1).letter
-    const fuelCashAmountCol = ws.getColumn(fuelCashAmountColIdx + 1).letter
+    // น้ำมันสด (฿) รวมอยู่ใน "รวมคนรถปิดงาน" แล้ว (computeDriverOverall) — ห้ามบวกซ้ำ
     extraSummaryRow(
       summaryLastRow + 1,
       'ยอดรวมโอนเงินงานให้ พขร ทั้งหมด',
       '(เบิกล่วงหน้า+รวมคนรถปิดงาน+น้ำมันเงินสดบาท)',
       advanceColIdx + 1,
-      `${advanceCol}${summaryLastRow}+${driverTotalCol}${summaryLastRow}+${fuelCashAmountCol}${summaryLastRow}`,
+      `${advanceCol}${summaryLastRow}+${driverTotalCol}${summaryLastRow}`,
       MONEY_FMT,
     )
   }
@@ -462,7 +471,7 @@ function buildJobsWorksheet(
       'ลิตร',
       fuelOfficeLitersColIdx + 1,
       `SUM(${fuelOfficeLitersCol}${FIRST_DATA_ROW}:${fuelOfficeLitersCol}${lastDataRow})+SUM(${fuelCashLitersCol}${FIRST_DATA_ROW}:${fuelCashLitersCol}${lastDataRow})+SUM(${fuelCreditLitersCol}${FIRST_DATA_ROW}:${fuelCreditLitersCol}${lastDataRow})`,
-      NUM_FMT,
+      LITER_FMT,
     )
   }
 

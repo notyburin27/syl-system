@@ -139,7 +139,7 @@ test('ไม่ใช่ ADMIN (ไม่มีคอลัมน์ค่าข
   assert.equal(border(FIRST_DATA_ROW, col('ยกยอด')).right?.style, 'medium')
 })
 
-test('คอลัมน์เงินใช้ทศนิยม 2 ตำแหน่ง (#,##0.00) ส่วนลิตรยังเป็น #,##0', async () => {
+test('คอลัมน์เงินและลิตรน้ำมันใช้ทศนิยม 2 ตำแหน่ง (#,##0.00)', async () => {
   const { ws, col } = await build()
   const fmt = (row: number, header: string) => ws.getRow(row).getCell(col(header)).numFmt
   for (const h of ['ค่าขนส่ง', 'ค่าเที่ยวคนขับ', 'ค่าทางด่วน', 'ค่าคืนตู้', 'รวมคนรถปิดงาน', 'น้ำมันสด (฿)', 'โอนครั้งที่ 1', 'รวมยอดโอน', 'ส่วนต่าง']) {
@@ -149,6 +149,23 @@ test('คอลัมน์เงินใช้ทศนิยม 2 ตำแ�
     assert.equal(fmt(TOTAL_ROW, h), '#,##0.00', `แถวรวม ${h}`)
   }
   assert.equal(ws.getRow(FIRST_SUMMARY_ROW).getCell(7).numFmt, '#,##0.00') // ยอดแบ่ง 55%
-  assert.equal(fmt(FIRST_DATA_ROW, 'น้ำมัน OFF (ลิตร)'), '#,##0')
-  assert.equal(fmt(TOTAL_ROW, 'น้ำมัน OFF (ลิตร)'), '#,##0')
+  for (const h of ['น้ำมัน OFF (ลิตร)', 'น้ำมันสด (ลิตร)', 'น้ำมันเครดิต (ลิตร)']) {
+    assert.equal(fmt(FIRST_DATA_ROW, h), '#,##0.00', `แถวข้อมูล ${h}`)
+    assert.equal(fmt(TOTAL_ROW, h), '#,##0.00', `แถวรวม ${h}`)
+  }
+})
+
+test('แถวรวม: รวมยอดคอลัมน์น้ำมันทั้ง 5 คอลัมน์ และสรุปท้ายไม่บวกน้ำมันสดซ้ำ', async () => {
+  const { ws, col } = await build()
+  const letter = (h: string) => ws.getColumn(col(h)).letter
+  for (const h of ['น้ำมัน OFF (ลิตร)', 'น้ำมันสด (ลิตร)', 'น้ำมันสด (฿)', 'น้ำมันเครดิต (ลิตร)', 'น้ำมันเครดิต (฿)']) {
+    const L = letter(h)
+    assert.deepEqual(ws.getRow(TOTAL_ROW).getCell(col(h)).value, { formula: `SUM(${L}${FIRST_DATA_ROW}:${L}${LAST_DATA_ROW})` }, h)
+  }
+  // น้ำมันสด (฿) อยู่ใน รวมคนรถปิดงาน แล้ว → ยอดโอน พขร = เบิกล่วงหน้า + รวมคนรถปิดงาน
+  const driverTotal = ws.getRow(TOTAL_ROW + 1).getCell(col('เบิกล่วงหน้า'))
+  assert.deepEqual(driverTotal.value, { formula: `${letter('เบิกล่วงหน้า')}${TOTAL_ROW}+${letter('รวมคนรถปิดงาน')}${TOTAL_ROW}` })
+  assert.equal(driverTotal.numFmt, '#,##0.00')
+  // รวมเติมน้ำมันทั้งหมด (ลิตร) แสดงทศนิยม ไม่ปัดเศษทิ้ง
+  assert.equal(ws.getRow(TOTAL_ROW + 2).getCell(col('น้ำมัน OFF (ลิตร)')).numFmt, '#,##0.00')
 })
