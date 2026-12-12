@@ -172,6 +172,8 @@ model Invoice {
 model Customer {
   id        String   @id @default(cuid())
   name      String   @unique
+  /// ค่าเพิ่มต่อเที่ยวเมื่องานรับ/คืนตู้ที่แหลมฉบัง — บวกเข้าค่าขนส่งอัตโนมัติ (0 = ไม่บวก)
+  laemChabangSurcharge Decimal @default(0) @db.Decimal(10, 2)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
