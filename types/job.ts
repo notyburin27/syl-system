@@ -1,6 +1,8 @@
 export interface Customer {
   id: string;
   name: string;
+  /** ค่าเพิ่มต่อเที่ยวงานแหลมฉบัง — Decimal จาก API มาเป็น string */
+  laemChabangSurcharge: number | string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
