@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Table, Button, Modal, Form, Input, InputNumber, App, Space, Tag, Popconfirm } from 'antd'
-import { PlusOutlined, EditOutlined, DeleteOutlined, ImportOutlined, ExportOutlined } from '@ant-design/icons'
+import { PlusOutlined, EditOutlined, DeleteOutlined, ImportOutlined, ExportOutlined, SearchOutlined } from '@ant-design/icons'
 import ImportExcelModal from './ImportExcelModal'
 import type { Customer } from '@/types/job'
 import dayjs from 'dayjs'
@@ -17,6 +17,13 @@ export default function CustomerManager({ canEditSurcharge = false }: { canEditS
   const [form] = Form.useForm()
   const [submitLoading, setSubmitLoading] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [search, setSearch] = useState('')
+
+  const filteredCustomers = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return customers
+    return customers.filter((c) => c.name.toLowerCase().includes(q))
+  }, [customers, search])
 
   const fetchCustomers = useCallback(async () => {
     setLoading(true)
@@ -162,6 +169,15 @@ export default function CustomerManager({ canEditSurcharge = false }: { canEditS
       <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h2 style={{ margin: 0 }}>จัดการลูกค้า</h2>
         <Space>
+          <Input
+            data-testid="customer-search-input"
+            allowClear
+            prefix={<SearchOutlined />}
+            placeholder="ค้นหาชื่อลูกค้า"
+            style={{ width: 240 }}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           <Button icon={<ExportOutlined />} onClick={handleExport}>
             Export Excel
           </Button>
@@ -176,7 +192,7 @@ export default function CustomerManager({ canEditSurcharge = false }: { canEditS
 
       <Table
         columns={columns}
-        dataSource={customers}
+        dataSource={filteredCustomers}
         rowKey="id"
         loading={loading}
         size="small"

@@ -1,8 +1,8 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Table, Button, Modal, Form, Input, Select, App, Space, Tag, Popconfirm } from 'antd'
-import { PlusOutlined, EditOutlined, DeleteOutlined, ImportOutlined, ExportOutlined } from '@ant-design/icons'
+import { PlusOutlined, EditOutlined, DeleteOutlined, ImportOutlined, ExportOutlined, SearchOutlined } from '@ant-design/icons'
 import ImportExcelModal from './ImportExcelModal'
 import type { Location } from '@/types/job'
 import dayjs from 'dayjs'
@@ -16,6 +16,13 @@ export default function LocationManager() {
   const [form] = Form.useForm()
   const [submitLoading, setSubmitLoading] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
+  const [search, setSearch] = useState('')
+
+  const filteredLocations = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return locations
+    return locations.filter((l) => l.name.toLowerCase().includes(q))
+  }, [locations, search])
 
   const fetchLocations = useCallback(async () => {
     setLoading(true)
@@ -164,6 +171,15 @@ export default function LocationManager() {
       <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h2 style={{ margin: 0 }}>จัดการสถานที่</h2>
         <Space>
+          <Input
+            data-testid="location-search-input"
+            allowClear
+            prefix={<SearchOutlined />}
+            placeholder="ค้นหาชื่อสถานที่"
+            style={{ width: 240 }}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           <Button icon={<ExportOutlined />} onClick={handleExport}>
             Export Excel
           </Button>
@@ -178,7 +194,7 @@ export default function LocationManager() {
 
       <Table
         columns={columns}
-        dataSource={locations}
+        dataSource={filteredLocations}
         rowKey="id"
         loading={loading}
         size="small"
