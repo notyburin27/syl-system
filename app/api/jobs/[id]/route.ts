@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { recalcDriverDays, type TowingWageUpdate } from "@/lib/utils/towingDailyWage";
+import { recalcDriverDays } from "@/lib/utils/towingDailyWageQuery";
+import type { TowingWageUpdate } from "@/lib/utils/towingDailyWage";
 import { resolveJobNumberChange } from "@/lib/utils/jobNumber";
 
 export async function GET(

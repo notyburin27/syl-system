@@ -278,7 +278,8 @@ export function groupMissing(input: {
   // ---- driver wage ----
   const wageBuckets = new Map<string, { sample: MissingJobInput; rateSize: string | null; jobs: MissingJobInput[]; status: MissingStatus; missing: MissingField[]; key: string }>()
   for (const j of counted) {
-    if (j.driverWage !== null || j.isTowingAbsorbed) continue
+    // ทอยตู้ (ไม่รวมทอยตู้หนัก) ไม่ใช้ตารางอัตรา — ระบบคำนวณจากงานในวัน (towingDailyWage)
+    if (j.driverWage !== null || j.isTowingAbsorbed || j.jobType === 'towing') continue
     const rateSize = rateSizeOf(j.size, j.pairRole)
     const missing: MissingField[] = []
     if (!j.factoryLocationId && !isTowingJobType(j.jobType)) missing.push('factory')

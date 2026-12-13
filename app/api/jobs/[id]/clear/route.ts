@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { recalcDriverDays } from "@/lib/utils/towingDailyWage";
+import { recalcDriverDays } from "@/lib/utils/towingDailyWageQuery";
 
 export async function PATCH(
   _req: Request,

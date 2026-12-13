@@ -99,15 +99,15 @@ test('groupMissing: ข้ามยกเลิก/เบิก/ไม่มี�
   assert.deepEqual(r.income, [])
   assert.deepEqual(r.driverWage, [])
 })
-test('groupMissing: ทอยตู้ปกติไม่นับค่าขนส่งแต่นับค่าเที่ยว', () => {
+test('groupMissing: ทอยตู้ไม่มีค่าเที่ยวไม่ขึ้นในกลุ่มค่าเที่ยว (ระบบคำนวณเอง)', () => {
   const r = groupMissing({ ...base, jobs: [
     job({ id: 'a', jobType: 'towing', customerId: null, factoryLocationId: null }),
     job({ id: 'b', jobType: 'towingHeavy' }),
   ] })
   assert.deepEqual(r.income.map((g) => g.jobType), ['towingHeavy'])
-  assert.deepEqual(r.driverWage.map((g) => g.jobType).sort(), ['towing', 'towingHeavy'])
-  const t = r.driverWage.find((g) => g.jobType === 'towing')!
-  assert.notEqual(t.status, 'incomplete')
+  // ทอยตู้หนักยังใช้ตารางอัตรา จึงยังขึ้นว่าขาดค่าเที่ยว
+  assert.deepEqual(r.driverWage.map((g) => g.jobType), ['towingHeavy'])
+  assert.notEqual(r.driverWage[0].status, 'incomplete')
 })
 test('groupMissing: ทอยที่ถูกดูดซับไม่นับค่าเที่ยว', () => {
   const r = groupMissing({ ...base, jobs: [job({ jobType: 'towing', isTowingAbsorbed: true })] })

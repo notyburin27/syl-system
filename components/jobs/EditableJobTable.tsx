@@ -24,6 +24,7 @@ import JobFormModal from './JobFormModal'
 import LeaveManagerModal from './LeaveManagerModal'
 import PairJobModal from './PairJobModal'
 import type { Job, Customer, Location } from '@/types/job'
+import type { TowingWageUpdate } from '@/lib/utils/towingDailyWage'
 import {
   JOB_TYPES,
   SIZE_OPTIONS,
@@ -308,6 +309,15 @@ export default function EditableJobTable({
   const pendingChangesRef = useRef<Map<string, Record<string, unknown>>>(new Map())
   const debounceTimersRef = useRef<Map<string, NodeJS.Timeout>>(new Map())
 
+  /** ค่าเที่ยวทอยตู้ที่ server คำนวณใหม่ทั้งวัน — อัปเดตแถวที่เกี่ยวข้องโดยไม่ต้องโหลดใหม่ */
+  const applyTowingWageUpdates = useCallback((updates: TowingWageUpdate[] | undefined, selfId?: string) => {
+    if (!updates?.length) return
+    const byId = new Map(updates.map((u) => [u.id, u.driverWage]))
+    setJobs((prev) => prev.map((j) => (byId.has(j.id) ? { ...j, driverWage: byId.get(j.id)! } : j)))
+    const others = updates.filter((u) => u.id !== selfId).length
+    if (others > 0) message.info(`ปรับค่าเที่ยวทอยตู้ ${others} ใบ`)
+  }, [message])
+
   const flushSave = useCallback(async (jobId: string) => {
     const changes = pendingChangesRef.current.get(jobId)
     if (!changes) return true
@@ -326,13 +336,15 @@ export default function EditableJobTable({
         handleSaveStatus('error')
         return false
       }
-      await res.json()
+      const saved: { towingWageUpdates?: TowingWageUpdate[] } = await res.json()
       // Update fields locally without re-rendering other cells
       setJobs((prev) => {
         const job = prev.find((j) => j.id === jobId)
         if (job) Object.assign(job as unknown as Record<string, unknown>, changes)
         return prev
       })
+      // หลัง assign ของ changes — ค่าที่ server คำนวณต้องชนะ
+      applyTowingWageUpdates(saved.towingWageUpdates, jobId)
       handleSaveStatus('saved')
       return true
     } catch {
@@ -340,7 +352,7 @@ export default function EditableJobTable({
       handleSaveStatus('error')
       return false
     }
-  }, [message, handleSaveStatus])
+  }, [message, handleSaveStatus, applyTowingWageUpdates])
 
   const handleCellSave = useCallback((
     jobId: string,
@@ -379,8 +391,10 @@ export default function EditableJobTable({
     try {
       const res = await fetch(`/api/jobs/${row.id}`, { method: 'DELETE' })
       if (res.ok) {
+        const data: { towingWageUpdates?: TowingWageUpdate[] } = await res.json()
         setJobs((prev) => prev.filter((j) => j.id !== row.id))
         message.success('ลบงานสำเร็จ')
+        applyTowingWageUpdates(data.towingWageUpdates)
       } else {
         const err = await res.json()
         message.error(err.error || 'ลบล้มเหลว')
@@ -413,6 +427,7 @@ export default function EditableJobTable({
       if (res.ok) {
         const updated = await res.json()
         setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, clearStatus: updated.clearStatus } : j)))
+        applyTowingWageUpdates(updated.towingWageUpdates, jobId)
       } else {
         const err = await res.json()
         message.error(err.error || 'เกิดข้อผิดพลาด')
@@ -751,7 +766,8 @@ export default function EditableJobTable({
               width: 120,
               render: (_: unknown, row: RowData) =>
                 renderCell(row, 'driverWage', 'number', undefined, {
-                  disabled: isAdvanceType(row) || pairInfo(row).isSecondary,
+                  // ทอยตู้คำนวณอัตโนมัติจากงานในวัน — แก้มือไม่ได้
+                  disabled: isAdvanceType(row) || pairInfo(row).isSecondary || (!isBanner(row) && row.jobType === 'towing'),
                 }),
             },
           ],

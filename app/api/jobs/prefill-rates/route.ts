@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getPairedSize, isTowingJobType } from "@/types/job";
 import { isAbsorbPickupName, isAbsorbedBy, type AbsorbJob } from "@/lib/utils/towingAbsorb";
 import { laemChabangAddOn } from "@/lib/utils/laemChabang";
-import { recalcTowingWagesForRange } from "@/lib/utils/towingDailyWage";
+import { recalcTowingWagesForRange } from "@/lib/utils/towingDailyWageQuery";
 
 /**
  * ดึงค่าขนส่ง (income) + ค่าเที่ยวคนขับ (driverWage) ให้ทุกงานในเดือนที่เลือก

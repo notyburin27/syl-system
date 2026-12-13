@@ -1,12 +1,13 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Table, Button, Modal, Form, Select, InputNumber, App, Space, Popconfirm, Row, Col, Typography } from 'antd'
+import { Table, Button, Modal, Form, Select, InputNumber, App, Space, Popconfirm, Row, Col, Typography, Alert } from 'antd'
 import { PlusOutlined, EditOutlined, DeleteOutlined, ImportOutlined, ExportOutlined, CopyOutlined } from '@ant-design/icons'
 import ImportCSVModal from './ImportCSVModal'
 import type { Location } from '@/types/job'
 import { RATE_JOB_TYPES, SIZE_OPTIONS, getJobTypeLabel, isTowingJobType } from '@/types/job'
 import { formatMoney, moneyInputProps } from '@/lib/utils/money'
+import { TOWING_WAGE_SINGLE, TOWING_WAGE_MULTI } from '@/lib/utils/towingDailyWage'
 
 interface RateDriverWage {
   id: string
@@ -226,6 +227,13 @@ export default function RateDriverWageManager() {
           <Button type="primary" icon={<PlusOutlined />} onClick={() => handleOpenModal()} data-testid="rate-driver-wage-add-btn">เพิ่ม</Button>
         </Space>
       </div>
+
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 12 }}
+        message={`ค่าเที่ยวทอยตู้คำนวณอัตโนมัติจากงานในวัน: มีงานวิ่ง + ทอย 1 เที่ยว = ${TOWING_WAGE_SINGLE} บาท, ทอยเกิน 1 เที่ยวหรือไม่มีงานวิ่ง = เที่ยวละ ${TOWING_WAGE_MULTI} บาท — แถวทอยตู้ในตารางนี้ไม่ถูกใช้ (ทอยตู้หนักยังใช้ตาราง)`}
+      />
 
       <Row gutter={8} style={{ marginBottom: 12 }}>
         <Col>
