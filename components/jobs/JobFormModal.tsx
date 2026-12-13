@@ -34,6 +34,7 @@ import { JOB_TYPES, SIZE_OPTIONS, NO_JOB_REASONS, isTowingJobType, getPairedSize
 import { isAutoNumberJobType, validateJobNumber } from "@/lib/utils/jobNumber";
 import QuickAddModal from "./QuickAddModal";
 import { formatMoney, formatSignedMoney } from "@/lib/utils/money";
+import { nextIncomeOnLocationChange } from "@/lib/utils/laemChabang";
 
 // ช่องเงินในฟอร์ม (ไม่รวมลิตร/ไมล์) — แสดงทศนิยม 2 ตำแหน่งเสมอ เช่น 1500 → "1500.00"
 // ไม่ใส่ comma เพราะช่องเป็น text ที่ validate ด้วย Number()
@@ -516,8 +517,11 @@ export default function JobFormModal({
   // งานที่ยกเลิกต้องไม่มียอด — ไม่เติมอัตโนมัติ (API ก็ปฏิเสธอยู่แล้ว)
   const prefillIncome = async () => {
     if (isCancelled) return;
-    const currentVal = form.getFieldValue("income");
-    if (currentVal !== undefined && currentVal !== null && String(currentVal).trim() !== "") return;
+    // มียอดอยู่แล้วก็ยังคำนวณ — ถ้าเป็นยอดอัตโนมัติ ต้องปรับตามค่าเพิ่มแหลมฉบังเมื่อเปลี่ยนที่รับ/คืนตู้
+    const rawVal = form.getFieldValue("income");
+    const hasVal = rawVal !== undefined && rawVal !== null && String(rawVal).trim() !== "";
+    const currentVal = hasVal ? Number(rawVal) : null;
+    if (hasVal && !Number.isFinite(currentVal)) return;
     const jobType = form.getFieldValue("jobType");
     const rawSize = form.getFieldValue("size");
     // ใบที่ถือยอดของคู่ใช้อัตราคู่ (2x20DC) แม้ size ใน DB ยังเป็น 20DC
@@ -535,10 +539,31 @@ export default function JobFormModal({
           size,
           factoryLocationId,
           customerId,
+          pickupLocationId: form.getFieldValue("pickupLocationId") ?? null,
+          returnLocationId: form.getFieldValue("returnLocationId") ?? null,
           jobDate: jobDateVal ? jobDateVal.format?.("YYYY-MM-DD") ?? jobDateVal : undefined,
         }),
       });
       const data = await res.json();
+      if (hasVal) {
+        if (data.income == null) return;
+        const next = nextIncomeOnLocationChange(
+          currentVal,
+          Number(data.incomeBeforeLaemChabang),
+          Number(data.customerLaemChabangSurcharge ?? 0),
+          !!data.isLaemChabang
+        );
+        if (next !== null) {
+          form.setFieldValue("income", next);
+          await handleFieldBlur("income");
+          message.info(
+            data.isLaemChabang
+              ? `บวกค่าเพิ่มแหลมฉบัง ${formatMoney(data.customerLaemChabangSurcharge)} บาทในค่าขนส่งแล้ว`
+              : "ถอดค่าเพิ่มแหลมฉบังออกจากค่าขนส่งแล้ว"
+          );
+        }
+        return;
+      }
       if (data.outOfFuelRange) {
         message.warning(
           `ราคาน้ำมัน ${Number(data.fuelPrice).toFixed(2)} บาท/ลิตร ไม่อยู่ในช่วงใดของตารางค่าขนส่ง — ยังไม่เติมค่าขนส่ง`,

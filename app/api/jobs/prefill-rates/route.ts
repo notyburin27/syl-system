@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getPairedSize, isTowingJobType } from "@/types/job";
 import { isAbsorbPickupName, isAbsorbedBy, type AbsorbJob } from "@/lib/utils/towingAbsorb";
+import { laemChabangAddOn } from "@/lib/utils/laemChabang";
 
 /**
  * ดึงค่าขนส่ง (income) + ค่าเที่ยวคนขับ (driverWage) ให้ทุกงานในเดือนที่เลือก
@@ -53,6 +54,9 @@ export async function POST(req: Request) {
         income: true,
         driverWage: true,
         pairLinkAsPrimary: { select: { id: true } },
+        pickupLocation: { select: { name: true } },
+        returnLocation: { select: { name: true } },
+        customer: { select: { laemChabangSurcharge: true } },
       },
     });
 
@@ -110,7 +114,14 @@ export async function POST(req: Request) {
             if (surcharge === null) {
               incomeOutOfRange++;
             } else {
-              data.income = Number(rate.income) + surcharge;
+              data.income =
+                Number(rate.income) +
+                surcharge +
+                laemChabangAddOn(
+                  job.pickupLocation?.name,
+                  job.returnLocation?.name,
+                  Number(job.customer?.laemChabangSurcharge ?? 0)
+                );
               incomeFilled++;
             }
           }

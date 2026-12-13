@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { parseLaemChabangSurcharge } from "@/lib/utils/customerSurcharge";
 
 export async function GET() {
   const session = await auth();
@@ -40,8 +41,16 @@ export async function POST(req: Request) {
       );
     }
 
+    const surcharge = parseLaemChabangSurcharge(body.laemChabangSurcharge, session.user.role);
+    if (!surcharge.ok) {
+      return NextResponse.json({ error: surcharge.error }, { status: surcharge.status });
+    }
+
     const customer = await prisma.customer.create({
-      data: { name: name.trim() },
+      data: {
+        name: name.trim(),
+        ...(surcharge.value !== undefined && { laemChabangSurcharge: surcharge.value }),
+      },
     });
     return NextResponse.json(customer, { status: 201 });
   } catch (error: unknown) {

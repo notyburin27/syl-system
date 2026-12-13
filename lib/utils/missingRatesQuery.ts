@@ -6,6 +6,7 @@ import {
   fuelPriceAt, groupMissing, incomeForRate, incomeKey, pickCustomerRanges, rateSizeOf, wageKey,
   type MissingJobInput, type MissingRatesData,
 } from '@/lib/utils/missingRates'
+import { laemChabangAddOn } from '@/lib/utils/laemChabang'
 
 type Db = Prisma.TransactionClient | typeof prisma
 
@@ -176,15 +177,24 @@ export async function fillIncomeGroup(
         isCancelled: false,
         pairLinkAsSecondary: null,
       },
-      select: { id: true, jobDate: true, size: true, pairLinkAsPrimary: { select: { id: true } } },
+      select: {
+        id: true, jobDate: true, size: true, pairLinkAsPrimary: { select: { id: true } },
+        pickupLocation: { select: { name: true } },
+        returnLocation: { select: { name: true } },
+      },
     }),
     loadFuelLogs(tx),
   ])
+  const customer = await tx.customer.findUnique({
+    where: { id: key.customerId }, select: { laemChabangSurcharge: true },
+  })
+  const customerLaemChabang = Number(customer?.laemChabangSurcharge ?? 0)
   const idsByIncome = new Map<number, string[]>()
   for (const j of jobs) {
     if (rateSizeOf(j.size, j.pairLinkAsPrimary ? 'primary' : null) !== key.size) continue
-    const income = incomeForRate(rate, fuelPriceAt(logs, j.jobDate))
-    if (income === null) continue // ราคาน้ำมันไม่อยู่ในช่วงใด — ปล่อยว่างไว้จนกว่าจะเพิ่มช่วง
+    const fuelIncome = incomeForRate(rate, fuelPriceAt(logs, j.jobDate))
+    if (fuelIncome === null) continue // ราคาน้ำมันไม่อยู่ในช่วงใด — ปล่อยว่างไว้จนกว่าจะเพิ่มช่วง
+    const income = fuelIncome + laemChabangAddOn(j.pickupLocation?.name, j.returnLocation?.name, customerLaemChabang)
     const list = idsByIncome.get(income)
     if (list) list.push(j.id)
     else idsByIncome.set(income, [j.id])

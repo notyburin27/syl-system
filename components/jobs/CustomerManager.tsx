@@ -1,13 +1,14 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { Table, Button, Modal, Form, Input, App, Space, Tag, Popconfirm } from 'antd'
+import { Table, Button, Modal, Form, Input, InputNumber, App, Space, Tag, Popconfirm } from 'antd'
 import { PlusOutlined, EditOutlined, DeleteOutlined, ImportOutlined, ExportOutlined } from '@ant-design/icons'
 import ImportExcelModal from './ImportExcelModal'
 import type { Customer } from '@/types/job'
 import dayjs from 'dayjs'
+import { formatMoney, moneyInputProps } from '@/lib/utils/money'
 
-export default function CustomerManager() {
+export default function CustomerManager({ canEditSurcharge = false }: { canEditSurcharge?: boolean }) {
   const { message } = App.useApp()
   const [customers, setCustomers] = useState<Customer[]>([])
   const [loading, setLoading] = useState(false)
@@ -39,7 +40,7 @@ export default function CustomerManager() {
   const handleOpenModal = (customer?: Customer) => {
     if (customer) {
       setEditingCustomer(customer)
-      form.setFieldsValue({ name: customer.name })
+      form.setFieldsValue({ name: customer.name, laemChabangSurcharge: Number(customer.laemChabangSurcharge ?? 0) })
     } else {
       setEditingCustomer(null)
       form.resetFields()
@@ -47,7 +48,7 @@ export default function CustomerManager() {
     setModalOpen(true)
   }
 
-  const handleSubmit = async (values: { name: string }) => {
+  const handleSubmit = async (values: { name: string; laemChabangSurcharge?: number | null }) => {
     setSubmitLoading(true)
     try {
       const url = editingCustomer
@@ -58,7 +59,12 @@ export default function CustomerManager() {
       const res = await fetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
+        // ไม่มีสิทธิ์แก้ค่าเพิ่มแหลมฉบัง → ไม่ส่งไป (API ตอบ 403 ถ้าส่ง)
+        body: JSON.stringify(
+          canEditSurcharge
+            ? { name: values.name, laemChabangSurcharge: values.laemChabangSurcharge ?? 0 }
+            : { name: values.name },
+        ),
       })
 
       if (!res.ok) {
@@ -104,6 +110,15 @@ export default function CustomerManager() {
       key: 'name',
       sorter: (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'th'),
       defaultSortOrder: 'ascend' as const,
+    },
+    {
+      title: 'ค่าเพิ่มแหลมฉบัง',
+      dataIndex: 'laemChabangSurcharge',
+      key: 'laemChabangSurcharge',
+      width: 150,
+      align: 'right' as const,
+      sorter: (a: Customer, b: Customer) => Number(a.laemChabangSurcharge) - Number(b.laemChabangSurcharge),
+      render: (v: number | string) => (Number(v) > 0 ? formatMoney(v) : '-'),
     },
     {
       title: 'สถานะ',
@@ -184,6 +199,23 @@ export default function CustomerManager() {
             rules={[{ required: true, message: 'กรุณากรอกชื่อลูกค้า' }]}
           >
             <Input placeholder="ชื่อลูกค้า" />
+          </Form.Item>
+          <Form.Item
+            name="laemChabangSurcharge"
+            label="ค่าเพิ่มแหลมฉบัง (บาท/เที่ยว)"
+            extra={
+              canEditSurcharge
+                ? 'บวกเข้าค่าขนส่งอัตโนมัติเมื่องานรับหรือคืนตู้ที่แหลมฉบัง (ครั้งเดียวต่อเที่ยว) — 0 = ไม่บวก'
+                : 'แก้ได้เฉพาะ ADMIN / MANAGER'
+            }
+          >
+            <InputNumber
+              {...moneyInputProps}
+              id="customer-laem-chabang-surcharge"
+              disabled={!canEditSurcharge}
+              style={{ width: '100%' }}
+              placeholder="0.00"
+            />
           </Form.Item>
         </Form>
       </Modal>
