@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Table, Button, Modal, Form, Input, InputNumber, App, Space, Tag, Popconfirm, AutoComplete, DatePicker, Checkbox } from 'antd'
-import { PlusOutlined, EditOutlined, DeleteOutlined, ImportOutlined, LogoutOutlined } from '@ant-design/icons'
+import { PlusOutlined, EditOutlined, DeleteOutlined, ImportOutlined, LogoutOutlined, SearchOutlined } from '@ant-design/icons'
 import ImportCSVModal from './ImportCSVModal'
 import { vehicleNumberError } from '@/lib/utils/vehicleNumber'
 import type { Driver, DriverBankAccount } from '@/types/job'
@@ -28,6 +28,7 @@ export default function DriverManager({ isAdmin }: { isAdmin: boolean }) {
   const [bankSubmitLoading, setBankSubmitLoading] = useState(false)
   const [importDriverOpen, setImportDriverOpen] = useState(false)
   const [importBankOpen, setImportBankOpen] = useState(false)
+  const [search, setSearch] = useState('')
 
   // Resign modal (ลาออก)
   const [resignModalOpen, setResignModalOpen] = useState(false)
@@ -310,6 +311,15 @@ export default function DriverManager({ isAdmin }: { isAdmin: boolean }) {
     ]
   }, [drivers])
 
+  // ค้นหาจากชื่อ / เบอร์รถ / ทะเบียนรถ / กลุ่ม
+  const filteredDrivers = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return drivers
+    return drivers.filter((d) =>
+      [d.name, d.vehicleNumber, d.vehicleRegistration, d.groupName].some((v) => v?.toLowerCase().includes(q)),
+    )
+  }, [drivers, search])
+
   const columns = [
     { title: 'ชื่อคนขับ', dataIndex: 'name', key: 'name' },
     {
@@ -432,6 +442,15 @@ export default function DriverManager({ isAdmin }: { isAdmin: boolean }) {
       <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h2 style={{ margin: 0 }}>จัดการคนขับรถ</h2>
         <Space>
+          <Input
+            data-testid="driver-search-input"
+            allowClear
+            prefix={<SearchOutlined />}
+            placeholder="ค้นหาชื่อ/เบอร์รถ/ทะเบียน/กลุ่ม"
+            style={{ width: 240 }}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
           <Button data-testid="import-driver-btn" icon={<ImportOutlined />} onClick={() => setImportDriverOpen(true)}>
             Import คนขับ
           </Button>
@@ -447,7 +466,7 @@ export default function DriverManager({ isAdmin }: { isAdmin: boolean }) {
       <Table
         data-testid="drivers-table"
         columns={columns}
-        dataSource={drivers}
+        dataSource={filteredDrivers}
         rowKey="id"
         loading={loading}
         size="small"
