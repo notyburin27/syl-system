@@ -219,7 +219,12 @@ export default function DriverJobList({ isAdmin }: { isAdmin: boolean }) {
           6
         )
       }
+      if (data.towingWageUpdated > 0) {
+        message.info(`ปรับค่าเที่ยวทอยตู้ตามงานในวัน ${data.towingWageUpdated} ใบ`)
+        if (data.updated === 0) fetchSummary(month)
+      }
       if (data.updated === 0) {
+        if (data.towingWageUpdated > 0) return
         message.info('ไม่มีงานที่ต้องดึงข้อมูลเพิ่ม')
       } else {
         message.success(

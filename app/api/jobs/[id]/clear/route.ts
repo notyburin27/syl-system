@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { recalcDriverDays } from "@/lib/utils/towingDailyWage";
 
 export async function PATCH(
   _req: Request,
@@ -35,7 +36,10 @@ export async function PATCH(
         where: { id },
         data: { clearStatus: false },
       });
-      return NextResponse.json(job);
+      // ปลดเคลียร์แล้วค่าเที่ยวทอยตู้ของใบนี้แก้ได้อีก — คำนวณวันนั้นใหม่
+      const towingWageUpdates = await recalcDriverDays([{ driverId: job.driverId, jobDate: job.jobDate }]);
+      const own = towingWageUpdates.find((u) => u.id === job.id);
+      return NextResponse.json({ ...job, ...(own && { driverWage: own.driverWage }), towingWageUpdates });
     }
 
     // เคลียร์ได้เมื่อส่วนต่างเป็น 0 เท่านั้น
