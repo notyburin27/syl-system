@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { recalcAbsorbForDriverDay } from "@/lib/utils/towingAbsorb";
+import { recalcDriverDays } from "@/lib/utils/towingDailyWageQuery";
+import type { TowingWageUpdate } from "@/lib/utils/towingDailyWage";
 import { resolveJobNumberChange } from "@/lib/utils/jobNumber";
 
 export async function GET(
@@ -238,8 +239,9 @@ export async function PATCH(
       },
     });
 
-    // แก้ field ที่กระทบการดูดซับ → คำนวณใหม่
-    // (เปลี่ยนสถานที่รับตู้ออกจากคาหาง = ปลดธงทอยตู้ที่เคยดูดซับไว้)
+    // แก้ field ที่กระทบการดูดซับ/ค่าเที่ยวทอยตู้ → คำนวณใหม่ทั้งวัน
+    // (เปลี่ยนสถานที่รับตู้ออกจากคาหาง = ปลดธงทอยตู้ที่เคยดูดซับไว้;
+    //  ยกเลิก/ย้ายงานวิ่ง = ค่าเที่ยวทอยตู้ของวันนั้นเปลี่ยน)
     const ABSORB_TRIGGER_FIELDS = [
       "pickupLocationId",
       "customerId",
@@ -249,7 +251,10 @@ export async function PATCH(
       "driverId",
       "isCancelled",
     ];
-    if (ABSORB_TRIGGER_FIELDS.some((f) => f in data)) {
+    // ค่าเที่ยวทอยตู้เป็นของระบบ — ถ้ามีคนส่งค่ามาเอง ให้คำนวณทับทันที
+    const towingWageEdited = "driverWage" in data && job.jobType === "towing";
+    let towingWageUpdates: TowingWageUpdate[] = [];
+    if (towingWageEdited || ABSORB_TRIGGER_FIELDS.some((f) => f in data)) {
       // scope เดิมต้องคำนวณเสมอ — ใบนี้อาจเพิ่งเลิกเป็นงานหลัก (เช่นเปลี่ยน jobType)
       // ซึ่งต้องปล่อยธงที่มันเคยติดไว้ ถึงคนขับ/วันจะไม่เปลี่ยนก็ตาม
       const scopes: { driverId: string | null; jobDate: Date }[] = [
@@ -262,17 +267,15 @@ export async function PATCH(
       if (movedScope) {
         scopes.push({ driverId: job.driverId, jobDate: job.jobDate });
       }
-      for (const scope of scopes) {
-        try {
-          await recalcAbsorbForDriverDay(scope.driverId, scope.jobDate);
-        } catch (e) {
-          // ไม่ให้การคำนวณดูดซับล้มทั้งคำขอ — ผู้ใช้กด "ดึงข้อมูล" ซ่อมได้
-          console.error("recalcAbsorbForDriverDay error:", e);
-        }
-      }
+      towingWageUpdates = await recalcDriverDays(scopes);
     }
+    const own = towingWageUpdates.find((u) => u.id === job.id);
 
-    return NextResponse.json(job);
+    return NextResponse.json({
+      ...job,
+      ...(own && { driverWage: own.driverWage }),
+      towingWageUpdates,
+    });
   } catch (error: unknown) {
     if (
       error &&
@@ -309,6 +312,8 @@ export async function DELETE(
       where: { id },
       select: {
         clearStatus: true,
+        driverId: true,
+        jobDate: true,
         pairLinkAsPrimary: {
           select: { secondaryJob: { select: { jobNumber: true } } },
         },
@@ -340,7 +345,11 @@ export async function DELETE(
     }
 
     await prisma.job.delete({ where: { id } });
-    return NextResponse.json({ success: true });
+    // งานหายจากวันนั้น → ค่าเที่ยวทอยตู้ที่เหลือของวันอาจเปลี่ยน
+    const towingWageUpdates = await recalcDriverDays([
+      { driverId: existing.driverId, jobDate: existing.jobDate },
+    ]);
+    return NextResponse.json({ success: true, towingWageUpdates });
   } catch (error) {
     console.error("Error deleting job:", error);
     return NextResponse.json(

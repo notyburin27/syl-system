@@ -56,6 +56,9 @@ const MONEY_FIELDS = [
   "fuelCreditAmount",
 ];
 
+/** field ที่ทำให้ค่าเที่ยวทอยตู้ของวันเปลี่ยน — ตรงกับ trigger ใน PATCH /api/jobs/[id] */
+const TOWING_WAGE_TRIGGER_FIELDS = ["jobDate", "driverId", "jobType", "pickupLocationId", "customerId", "size"];
+
 const toMoneyInput = (v: unknown) => {
   if (v === null || v === undefined || String(v).trim() === "") return v;
   const n = Number(v);
@@ -324,6 +327,19 @@ export default function JobFormModal({
     return isNaN(num) ? null : num;
   };
 
+  /** ดึงค่าเที่ยวที่ server คำนวณให้ทอยตู้ (ตามงานในวัน) มาใส่ฟอร์ม */
+  const refreshTowingWage = async (jobId: string) => {
+    if (form.getFieldValue("jobType") !== "towing") return;
+    try {
+      const res = await fetch(`/api/jobs/${jobId}`);
+      if (!res.ok) return;
+      const fresh: Job = await res.json();
+      form.setFieldValue("driverWage", toMoneyInput(fresh.driverWage));
+    } catch {
+      // เงียบไว้ — ปิด modal แล้วตารางโหลดค่าใหม่เอง
+    }
+  };
+
   // Handle field blur for existing jobs (auto-save)
   const handleFieldBlur = async (field: string) => {
     const targetJob = activeJob;
@@ -417,6 +433,11 @@ export default function JobFormModal({
       handleSaveStatus("saved");
     } else {
       handleSaveStatus("error");
+    }
+
+    // ค่าเที่ยวทอยตู้คิดจากงานในวัน — server คำนวณใหม่หลังบันทึก ดึงค่าล่าสุดมาโชว์
+    if (success && TOWING_WAGE_TRIGGER_FIELDS.includes(field)) {
+      await refreshTowingWage(targetJob.id);
     }
 
     // เลือกสถานที่รับตู้ → คำนวณการดูดซับทอยตู้ใหม่
@@ -588,7 +609,9 @@ export default function JobFormModal({
     const size = isPairPrimary ? getPairedSize(rawSize) ?? rawSize : rawSize;
     const factoryLocationId = form.getFieldValue("factoryLocationId") ?? null;
     if (!jobType || !size) return;
-    if (jobType !== "towing" && !factoryLocationId) return;
+    // ทอยตู้ไม่ใช้ตารางอัตรา — server คำนวณจากงานในวัน
+    if (jobType === "towing") return;
+    if (!factoryLocationId) return;
     try {
       const res = await fetch("/api/jobs/calculate/driver-wage", {
         method: "POST",
@@ -938,6 +961,8 @@ export default function JobFormModal({
       const newJob: Job = await res.json();
       setCreatedJob(newJob);
       form.setFieldValue("jobNumber", newJob.jobNumber);
+      // ทอยตู้ได้ค่าเที่ยวจาก server ทันทีที่สร้าง (คิดจากงานในวัน)
+      form.setFieldValue("driverWage", toMoneyInput(newJob.driverWage));
       onCreated(newJob);
     } catch {
       message.error("สร้างงานล้มเหลว");
@@ -1160,6 +1185,7 @@ export default function JobFormModal({
                         if (!ok) setIsCancelled(!next);
                         // server ล้างค่าขนส่ง/ค่าเที่ยวแล้ว — ฟอร์มต้องตรงกัน ไม่โชว์ยอดเก่าค้าง
                         if (ok && next) form.setFieldsValue({ income: null, driverWage: null });
+                        if (ok && !next) await refreshTowingWage(activeJob.id);
                       }}
                     >
                       ยกเลิกใบงาน
@@ -1726,7 +1752,12 @@ export default function JobFormModal({
                       )}
                     </Col>
                     <Col span={3}>
-                      {numberInput("driverWage", "ค่าเที่ยวคนขับ", isAdvance || isPairSecondary || isTowingAbsorbed || isCancelled)}
+                      {numberInput("driverWage", "ค่าเที่ยวคนขับ", isAdvance || isPairSecondary || isTowingAbsorbed || isCancelled || jobTypeWatch === "towing")}
+                      {jobTypeWatch === "towing" && !isPairSecondary && !isTowingAbsorbed && !isCancelled && (
+                        <div style={{ fontSize: 12, color: "#8c8c8c", marginTop: 2 }}>
+                          คำนวณอัตโนมัติจากงานในวัน
+                        </div>
+                      )}
                       {isPairSecondary && (
                         <div style={{ fontSize: 12, color: "#faad14", marginTop: 2 }}>
                           ยอดรวมอยู่ที่ {pairPrimaryJobNumber}

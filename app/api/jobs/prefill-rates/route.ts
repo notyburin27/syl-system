@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getPairedSize, isTowingJobType } from "@/types/job";
 import { isAbsorbPickupName, isAbsorbedBy, type AbsorbJob } from "@/lib/utils/towingAbsorb";
 import { laemChabangAddOn } from "@/lib/utils/laemChabang";
+import { recalcTowingWagesForRange } from "@/lib/utils/towingDailyWageQuery";
 
 /**
  * ดึงค่าขนส่ง (income) + ค่าเที่ยวคนขับ (driverWage) ให้ทุกงานในเดือนที่เลือก
@@ -128,7 +129,8 @@ export async function POST(req: Request) {
         }
 
         // ทอยตู้/ทอยตู้หนักไม่ผูกกับโรงงาน — ประเภทอื่นต้องมี factoryLocationId ถึงจะหาอัตราได้
-        if (job.driverWage === null && job.jobType && rateSize) {
+        // ทอยตู้ (ไม่รวมทอยตู้หนัก) ไม่ใช้ตารางอัตรา — คำนวณจากงานในวันด้านล่าง
+        if (job.driverWage === null && job.jobType && job.jobType !== "towing" && rateSize) {
           const needsFactory = !isTowingJobType(job.jobType);
           if (!needsFactory || job.factoryLocationId) {
             const rate = wageByKey.get(`${job.jobType}|${rateSize}|${job.factoryLocationId ?? ""}`);
@@ -218,8 +220,12 @@ export async function POST(req: Request) {
       });
     }
 
+    // ── ค่าเที่ยวทอยตู้ตามงานในวัน ── ต้องหลังดูดซับ (ใบที่ถูกดูดซับไม่นับเป็นเที่ยว)
+    const towingWageUpdates = await recalcTowingWagesForRange(start, end);
+
     return NextResponse.json({
       scanned: jobs.length,
+      towingWageUpdated: towingWageUpdates.length,
       updated: updates.length,
       incomeFilled,
       incomeOutOfRange,

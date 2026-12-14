@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { checkPairable, type PairableJob } from "@/lib/utils/jobPairing";
+import { recalcDriverDays } from "@/lib/utils/towingDailyWageQuery";
 
 const PAIR_ROLES = ["ADMIN", "SENIOR_STAFF"];
 
@@ -116,6 +117,12 @@ export async function POST(
       return created;
     });
 
+    // ใบรองไม่นับเป็นเที่ยวแล้ว → ค่าเที่ยวทอยตู้ของวันนั้นเปลี่ยนได้
+    await recalcDriverDays([
+      { driverId: primary.driverId, jobDate: primary.jobDate },
+      { driverId: secondary.driverId, jobDate: secondary.jobDate },
+    ]);
+
     return NextResponse.json({
       id: link.id,
       primaryJobId: link.primaryJobId,
@@ -153,8 +160,10 @@ export async function DELETE(
     where: { id },
     select: {
       clearStatus: true,
-      pairLinkAsPrimary: { select: { id: true, secondaryJob: { select: { clearStatus: true } } } },
-      pairLinkAsSecondary: { select: { id: true, primaryJob: { select: { clearStatus: true } } } },
+      driverId: true,
+      jobDate: true,
+      pairLinkAsPrimary: { select: { id: true, secondaryJob: { select: { clearStatus: true, driverId: true, jobDate: true } } } },
+      pairLinkAsSecondary: { select: { id: true, primaryJob: { select: { clearStatus: true, driverId: true, jobDate: true } } } },
     },
   });
 
@@ -173,5 +182,12 @@ export async function DELETE(
   }
 
   await prisma.jobPairLink.delete({ where: { id: link.id } });
+
+  // ใบรองกลับมานับเป็นเที่ยว → คำนวณค่าเที่ยวทอยตู้ทั้งวันใหม่
+  const other = job.pairLinkAsPrimary?.secondaryJob ?? job.pairLinkAsSecondary?.primaryJob;
+  await recalcDriverDays([
+    { driverId: job.driverId, jobDate: job.jobDate },
+    ...(other ? [{ driverId: other.driverId, jobDate: other.jobDate }] : []),
+  ]);
   return NextResponse.json({ ok: true });
 }

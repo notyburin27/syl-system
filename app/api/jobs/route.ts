@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isAutoNumberJobType, validateJobNumber } from "@/lib/utils/jobNumber";
+import { recalcDriverDays } from "@/lib/utils/towingDailyWageQuery";
 
 export async function GET(req: Request) {
   const session = await auth();
@@ -165,7 +166,14 @@ export async function POST(req: Request) {
       },
     });
 
-    return NextResponse.json(job, { status: 201 });
+    // งานใหม่ในวันนั้นของคนขับ → ค่าเที่ยวทอยตู้ทั้งวันอาจเปลี่ยน (รวมใบนี้เองถ้าเป็นทอยตู้)
+    const towingWageUpdates = await recalcDriverDays([{ driverId: job.driverId, jobDate: job.jobDate }]);
+    const own = towingWageUpdates.find((u) => u.id === job.id);
+
+    return NextResponse.json(
+      { ...job, ...(own && { driverWage: own.driverWage }), towingWageUpdates },
+      { status: 201 }
+    );
   } catch (error: unknown) {
     if (
       error &&
