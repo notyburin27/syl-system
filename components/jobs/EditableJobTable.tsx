@@ -766,8 +766,7 @@ export default function EditableJobTable({
               width: 120,
               render: (_: unknown, row: RowData) =>
                 renderCell(row, 'driverWage', 'number', undefined, {
-                  // ทอยตู้คำนวณอัตโนมัติจากงานในวัน — แก้มือไม่ได้
-                  disabled: isAdvanceType(row) || pairInfo(row).isSecondary || (!isBanner(row) && row.jobType === 'towing'),
+                  disabled: isAdvanceType(row) || pairInfo(row).isSecondary,
                 }),
             },
           ],

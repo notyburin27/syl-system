@@ -251,10 +251,9 @@ export async function PATCH(
       "driverId",
       "isCancelled",
     ];
-    // ค่าเที่ยวทอยตู้เป็นของระบบ — ถ้ามีคนส่งค่ามาเอง ให้คำนวณทับทันที
-    const towingWageEdited = "driverWage" in data && job.jobType === "towing";
+    // แก้ค่าเที่ยวทอยตู้เองได้ — ไม่คำนวณทับทันที (แต่ถ้างานอื่นของวันนั้นเปลี่ยน จะคำนวณใหม่ทั้งวัน)
     let towingWageUpdates: TowingWageUpdate[] = [];
-    if (towingWageEdited || ABSORB_TRIGGER_FIELDS.some((f) => f in data)) {
+    if (ABSORB_TRIGGER_FIELDS.some((f) => f in data)) {
       // scope เดิมต้องคำนวณเสมอ — ใบนี้อาจเพิ่งเลิกเป็นงานหลัก (เช่นเปลี่ยน jobType)
       // ซึ่งต้องปล่อยธงที่มันเคยติดไว้ ถึงคนขับ/วันจะไม่เปลี่ยนก็ตาม
       const scopes: { driverId: string | null; jobDate: Date }[] = [

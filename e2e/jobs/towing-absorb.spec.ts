@@ -20,6 +20,11 @@ const ABSORB_PICKUP_NAME = 'คาหาง'
 
 const JOB_DAY = dayjs().startOf('month')
 const CURRENT_MONTH = dayjs().format('YYYY-MM')
+/**
+ * อัตราค่าเที่ยวทอยตู้ 20DC ในตาราง — ตั้งใจไม่ใช่ 100/150 เพื่อพิสูจน์ว่าวันที่ไม่เข้าเงื่อนไข 100
+ * ได้ค่าจากตารางจริง (cleanup-towing-absorb.ts ลบแถวนี้หลังทุกเคส)
+ */
+const TOWING_TABLE_WAGE = 180
 
 async function login(page: Page) {
   await page.goto('/login')
@@ -190,6 +195,11 @@ async function seedAbsorbPair(
 test.describe.serial('ดูดซับทอยตู้', () => {
   test.beforeEach(async ({ page }) => {
     await login(page)
+    // ทอยตู้ไม่ผูกโรงงาน อัตราจึงใช้ factoryLocationId: null
+    const rate = await page.request.post('/api/rates/driver-wage', {
+      data: { jobType: 'towing', size: '20DC', factoryLocationId: null, driverWage: TOWING_TABLE_WAGE },
+    })
+    expect(rate.ok(), `ตั้งอัตราค่าเที่ยวทอยตู้ไม่ได้ — ${await rate.text()}`).toBeTruthy()
   })
 
   test.afterEach(() => {
@@ -198,13 +208,14 @@ test.describe.serial('ดูดซับทอยตู้', () => {
 
   // ─── 1. ดูดซับสำเร็จ ─────────────────────────────────────────────────────
   test('สร้างงานหลักที่รับตู้จากคาหาง → ทอยตู้ถูกดูดซับทันที และกดดึงข้อมูลแล้วยังถูกดูดซับ', async ({ page }) => {
-    // ทอยตู้มีค่าเที่ยวจริงก่อนมีงานหลัก (ไม่มีงานวิ่ง → 150) — พิสูจน์ได้ว่า "ถูกล้าง"
+    // ทอยตู้มีค่าเที่ยวจริงก่อนมีงานหลัก (แก้เองเป็น 150) — พิสูจน์ได้ว่า "ถูกล้าง"
     const driverId = await createDriver(page)
     const customerId = await createCustomer(page, 'A')
     const pickupLocationId = await ensureLocation(page, ABSORB_PICKUP_NAME)
     const towingId = await createTowingJob(page, { driverId, customerId, jobNumber: 'E2E-TABS-A-T' })
     const before = await getJob(page, towingId)
-    expect(num(before.driverWage), 'ก่อนมีงานหลัก ทอยตู้ต้องมีค่าเที่ยว').toBe(150)
+    // ค่าที่แก้เองไม่ถูกคำนวณทับทันที
+    expect(num(before.driverWage), 'ก่อนมีงานหลัก ทอยตู้ต้องมีค่าเที่ยวที่แก้เอง').toBe(150)
     expect(before.isTowingAbsorbed).toBe(false)
     expect(await readTowingTrips(page, driverId)).toBe(1)
 
@@ -232,14 +243,9 @@ test.describe.serial('ดูดซับทอยตู้', () => {
   test('กดดึงข้อมูลซ้ำ → ค่าเที่ยวทอยตู้ยังว่าง ไม่ถูกเติมกลับ', async ({ page }) => {
     const { driverId, towingId, pickupLocationId } = await seedAbsorbPair(page, 'B')
 
-    // ต้องมีอัตราค่าเที่ยวทอยตู้อยู่จริง ไม่งั้นรอบที่ 2 จะผ่านเพราะ "ไม่มีอะไรให้เติม"
+    // อัตราค่าเที่ยวทอยตู้มีอยู่จริง (beforeEach) ไม่งั้นรอบที่ 2 จะผ่านเพราะ "ไม่มีอะไรให้เติม"
     // ไม่ใช่เพราะกันเติมสำเร็จ — หลังรอบแรก driverWage เป็น null แล้ว ถ้าไม่มีตัวกัน
     // (isTowingAbsorbed: false ใน where ของ prefill) อัตรานี้จะถูกเติมกลับทันที
-    // ทอยตู้ไม่ผูกโรงงาน อัตราจึงใช้ factoryLocationId: null
-    const rate = await page.request.post('/api/rates/driver-wage', {
-      data: { jobType: 'towing', size: '20DC', factoryLocationId: null, driverWage: 180 },
-    })
-    expect(rate.ok(), `ตั้งอัตราค่าเที่ยวทอยตู้ไม่ได้ — ${await rate.text()}`).toBeTruthy()
 
     await page.goto(`/jobs?month=${CURRENT_MONTH}`)
 
@@ -386,57 +392,61 @@ test.describe.serial('ดูดซับทอยตู้', () => {
     // ใบที่เคยเป็นงานหลักไม่ใช่งานหลักอีกแล้ว → ทอยตู้ต้องถูกปลดธง
     const towing = await getJob(page, towingId)
     expect(towing.isTowingAbsorbed, 'ทอยตู้ต้องถูกปลดธงเมื่องานหลักเลิกเป็นงานหลัก').toBe(false)
-    // ไม่มีงานวิ่งแล้ว + ทอย 2 เที่ยว → เที่ยวละ 150 ทั้งสองใบ
-    expect(num(towing.driverWage), 'ทอยเดิม 150').toBe(150)
-    expect(num(after.driverWage), 'ใบที่เปลี่ยนเป็นทอย 150').toBe(150)
+    // ไม่มีงานวิ่งแล้ว + ทอย 2 เที่ยว → อัตราตามตารางทั้งสองใบ
+    expect(num(towing.driverWage), 'ทอยเดิม').toBe(TOWING_TABLE_WAGE)
+    expect(num(after.driverWage), 'ใบที่เปลี่ยนเป็นทอย').toBe(TOWING_TABLE_WAGE)
 
     // ทั้งสองใบเป็นทอยตู้แล้ว และไม่มีใบไหนติดธง → นับ 2 เที่ยว
     expect(await readTowingTrips(page, driverId), 'ทอยตู้สองใบกลับมานับครบ').toBe(2)
   })
 
   // ─── 8–11. ค่าเที่ยวทอยตู้ตามงานในวัน (ผ่าน route จริง) ───────────────────
-  // มีงานวิ่ง + ทอย 1 เที่ยว = 100; ทอยเกิน 1 เที่ยว หรือไม่มีงานวิ่ง = เที่ยวละ 150
-  test('ค่าเที่ยวทอยตู้: เพิ่มทอยใบที่สอง → 150 ทั้งคู่, ลบออก → กลับ 100', async ({ page }) => {
+  // มีงานวิ่ง + ทอย 1 เที่ยว = 100; ทอยเกิน 1 เที่ยว หรือไม่มีงานวิ่ง = อัตราตามตาราง
+  test('ค่าเที่ยวทอยตู้: เพิ่มทอยใบที่สอง → อัตราตามตารางทั้งคู่, ลบออก → กลับ 100', async ({ page }) => {
     const driverId = await createDriver(page)
     await createJob(page, { driverId, jobType: 'outbound', jobNumber: 'E2E-TABS-W1-M' })
     const t1 = await createJob(page, { driverId, jobType: 'towing', jobNumber: 'E2E-TABS-W1-T1' })
     expect(num((await getJob(page, t1)).driverWage), 'วิ่ง + ทอย 1').toBe(100)
 
     const t2 = await createJob(page, { driverId, jobType: 'towing', jobNumber: 'E2E-TABS-W1-T2' })
-    expect(num((await getJob(page, t1)).driverWage), 'ใบแรกหลังเพิ่มใบสอง').toBe(150)
-    expect(num((await getJob(page, t2)).driverWage), 'ใบสอง').toBe(150)
+    expect(num((await getJob(page, t1)).driverWage), 'ใบแรกหลังเพิ่มใบสอง').toBe(TOWING_TABLE_WAGE)
+    expect(num((await getJob(page, t2)).driverWage), 'ใบสอง').toBe(TOWING_TABLE_WAGE)
 
     const del = await page.request.delete(`/api/jobs/${t2}`)
     expect(del.ok(), `ลบไม่ได้ — ${await del.text()}`).toBeTruthy()
     expect(num((await getJob(page, t1)).driverWage), 'ลบใบสองแล้ว').toBe(100)
+
+    // แก้ค่าเที่ยวเองได้ — ไม่ถูกคำนวณทับทันที
+    expect((await page.request.patch(`/api/jobs/${t1}`, { data: { driverWage: 120 } })).ok()).toBeTruthy()
+    expect(num((await getJob(page, t1)).driverWage), 'ค่าที่แก้เองต้องคงอยู่').toBe(120)
   })
 
-  test('ค่าเที่ยวทอยตู้: ยกเลิกงานวิ่งใบเดียวของวัน → 150, คืนสถานะ → 100', async ({ page }) => {
+  test('ค่าเที่ยวทอยตู้: ยกเลิกงานวิ่งใบเดียวของวัน → อัตราตามตาราง, คืนสถานะ → 100', async ({ page }) => {
     const driverId = await createDriver(page)
     const run = await createJob(page, { driverId, jobType: 'outbound', jobNumber: 'E2E-TABS-W2-M' })
     const t1 = await createJob(page, { driverId, jobType: 'towing', jobNumber: 'E2E-TABS-W2-T1' })
     expect(num((await getJob(page, t1)).driverWage)).toBe(100)
 
     expect((await page.request.patch(`/api/jobs/${run}`, { data: { isCancelled: true } })).ok()).toBeTruthy()
-    expect(num((await getJob(page, t1)).driverWage), 'ไม่มีงานวิ่งแล้ว').toBe(150)
+    expect(num((await getJob(page, t1)).driverWage), 'ไม่มีงานวิ่งแล้ว').toBe(TOWING_TABLE_WAGE)
 
     expect((await page.request.patch(`/api/jobs/${run}`, { data: { isCancelled: false } })).ok()).toBeTruthy()
     expect(num((await getJob(page, t1)).driverWage), 'งานวิ่งกลับมา').toBe(100)
   })
 
-  test('ค่าเที่ยวทอยตู้: ย้ายทอยไปวันอื่น → วันเดิมเหลือ 1 เที่ยว = 100, วันใหม่ไม่มีงานวิ่ง = 150', async ({ page }) => {
+  test('ค่าเที่ยวทอยตู้: ย้ายทอยไปวันอื่น → วันเดิมเหลือ 1 เที่ยว = 100, วันใหม่ไม่มีงานวิ่ง = อัตราตามตาราง', async ({ page }) => {
     const driverId = await createDriver(page)
     await createJob(page, { driverId, jobType: 'outbound', jobNumber: 'E2E-TABS-W3-M' })
     const t1 = await createJob(page, { driverId, jobType: 'towing', jobNumber: 'E2E-TABS-W3-T1' })
     const t2 = await createJob(page, { driverId, jobType: 'towing', jobNumber: 'E2E-TABS-W3-T2' })
-    expect(num((await getJob(page, t1)).driverWage)).toBe(150)
+    expect(num((await getJob(page, t1)).driverWage)).toBe(TOWING_TABLE_WAGE)
 
     const moved = await page.request.patch(`/api/jobs/${t2}`, {
       data: { jobDate: JOB_DAY.add(1, 'day').format('YYYY-MM-DD') },
     })
     expect(moved.ok(), `ย้ายวันไม่ได้ — ${await moved.text()}`).toBeTruthy()
     expect(num((await getJob(page, t1)).driverWage), 'วันเดิม').toBe(100)
-    expect(num((await getJob(page, t2)).driverWage), 'วันใหม่').toBe(150)
+    expect(num((await getJob(page, t2)).driverWage), 'วันใหม่').toBe(TOWING_TABLE_WAGE)
   })
 
   test('ค่าเที่ยวทอยตู้: วันที่มีทอย 2 ใบแต่ใบหนึ่งถูกดูดซับ → ใบที่เหลือ 100', async ({ page }) => {
@@ -446,7 +456,7 @@ test.describe.serial('ดูดซับทอยตู้', () => {
     // ทอยที่จะถูกดูดซับ (ลูกค้าเดียวกับงานหลัก) + ทอยอีกใบคนละลูกค้า (ไม่ถูกดูดซับ)
     const absorbedId = await createJob(page, { driverId, customerId, jobType: 'towing', jobNumber: 'E2E-TABS-W4-TA' })
     const otherId = await createJob(page, { driverId, jobType: 'towing', jobNumber: 'E2E-TABS-W4-TB' })
-    expect(num((await getJob(page, otherId)).driverWage), 'ยังไม่มีงานวิ่ง').toBe(150)
+    expect(num((await getJob(page, otherId)).driverWage), 'ยังไม่มีงานวิ่ง').toBe(TOWING_TABLE_WAGE)
 
     const mainId = await createJob(page, {
       driverId, customerId, jobType: 'outbound', pickupLocationId, jobNumber: 'E2E-TABS-W4-M',

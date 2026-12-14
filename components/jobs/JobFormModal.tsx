@@ -1752,12 +1752,7 @@ export default function JobFormModal({
                       )}
                     </Col>
                     <Col span={3}>
-                      {numberInput("driverWage", "ค่าเที่ยวคนขับ", isAdvance || isPairSecondary || isTowingAbsorbed || isCancelled || jobTypeWatch === "towing")}
-                      {jobTypeWatch === "towing" && !isPairSecondary && !isTowingAbsorbed && !isCancelled && (
-                        <div style={{ fontSize: 12, color: "#8c8c8c", marginTop: 2 }}>
-                          คำนวณอัตโนมัติจากงานในวัน
-                        </div>
-                      )}
+                      {numberInput("driverWage", "ค่าเที่ยวคนขับ", isAdvance || isPairSecondary || isTowingAbsorbed || isCancelled)}
                       {isPairSecondary && (
                         <div style={{ fontSize: 12, color: "#faad14", marginTop: 2 }}>
                           ยอดรวมอยู่ที่ {pairPrimaryJobNumber}

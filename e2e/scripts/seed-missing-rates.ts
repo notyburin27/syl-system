@@ -40,8 +40,7 @@ async function main() {
     // ทอยต้องถูกบันทึกก่อนงานหลัก — กำหนด createdAt เองกันชนกันในมิลลิวินาทีเดียว
     const now = Date.now()
     await prisma.job.create({
-      // ทอยตู้หนัก — ทอยตู้ปกติไม่ขึ้นในค่าเที่ยวเลย (คำนวณจากงานในวัน) จึงใช้ทดสอบการดูดซับไม่ได้
-      data: { ...base, jobType: 'towingHeavy', jobNumber: 'E2E-MISS-5', createdAt: new Date(now - 60_000) },
+      data: { ...base, jobType: 'towing', jobNumber: 'E2E-MISS-5', createdAt: new Date(now - 60_000) },
     })
     await prisma.job.create({
       data: {

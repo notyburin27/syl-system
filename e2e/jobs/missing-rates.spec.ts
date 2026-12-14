@@ -304,7 +304,7 @@ test.describe.serial('งานที่ยังไม่มีค่า', () =
     await expect(nav.getByRole('link', { name: 'งานที่ยังไม่มีค่า' })).toHaveCount(0)
   })
 
-  test('Case 6: ทอยตู้หนักที่จะถูกดูดซับไม่อยู่ในค่าเที่ยว / ทอยตู้ปกติไม่อยู่เลย', async ({ page }) => {
+  test('Case 6: ทอยที่จะถูกดูดซับไม่อยู่ในค่าเที่ยว', async ({ page }) => {
     seed({ MISSING_PART: 'absorb' })
     await login(page)
 
@@ -316,7 +316,7 @@ test.describe.serial('งานที่ยังไม่มีค่า', () =
     const towingRow = () =>
       page
         .locator('tr.ant-table-row')
-        .filter({ has: page.getByRole('cell', { name: 'ทอยตู้หนัก', exact: true }) })
+        .filter({ has: page.getByRole('cell', { name: 'ทอยตู้', exact: true }) })
         .filter({ has: page.getByRole('cell', { name: '20DC', exact: true }) })
 
     expect(await wageJobNumbers()).not.toContain('E2E-MISS-5')
@@ -335,10 +335,6 @@ test.describe.serial('งานที่ยังไม่มีค่า', () =
     await expect(towingRow()).toHaveCount(1)
     await towingRow().getByTestId('missing-jobs-btn').click()
     await expect(page.getByRole('dialog', { name: 'รายการงาน' })).toContainText('E2E-MISS-5')
-
-    // ทอยตู้ปกติไม่ขึ้นในค่าเที่ยวแม้ไม่ถูกดูดซับและยังไม่มีค่า — ระบบคำนวณจากงานในวันเอง
-    await sql(`UPDATE jobs SET "jobType" = 'towing' WHERE "jobNumber" = 'E2E-MISS-5'`)
-    expect(await wageJobNumbers()).not.toContain('E2E-MISS-5')
   })
 
   test('Case 7: แก้ช่วงราคาน้ำมันเองก่อนบันทึก', async ({ page }) => {

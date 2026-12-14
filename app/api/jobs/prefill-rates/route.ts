@@ -129,8 +129,8 @@ export async function POST(req: Request) {
         }
 
         // ทอยตู้/ทอยตู้หนักไม่ผูกกับโรงงาน — ประเภทอื่นต้องมี factoryLocationId ถึงจะหาอัตราได้
-        // ทอยตู้ (ไม่รวมทอยตู้หนัก) ไม่ใช้ตารางอัตรา — คำนวณจากงานในวันด้านล่าง
-        if (job.driverWage === null && job.jobType && job.jobType !== "towing" && rateSize) {
+        // ทอยตู้เติมจากตารางก่อน แล้ว recalc ด้านล่างปรับเป็น 100 ในวันที่มีงานวิ่ง + ทอย 1 เที่ยว
+        if (job.driverWage === null && job.jobType && rateSize) {
           const needsFactory = !isTowingJobType(job.jobType);
           if (!needsFactory || job.factoryLocationId) {
             const rate = wageByKey.get(`${job.jobType}|${rateSize}|${job.factoryLocationId ?? ""}`);
@@ -220,7 +220,7 @@ export async function POST(req: Request) {
       });
     }
 
-    // ── ค่าเที่ยวทอยตู้ตามงานในวัน ── ต้องหลังดูดซับ (ใบที่ถูกดูดซับไม่นับเป็นเที่ยว)
+    // ── ค่าเที่ยวทอยตู้ตามงานในวัน (100 หรืออัตราตามตาราง) ── ต้องหลังดูดซับ (ใบที่ถูกดูดซับไม่นับเป็นเที่ยว)
     const towingWageUpdates = await recalcTowingWagesForRange(start, end);
 
     return NextResponse.json({
