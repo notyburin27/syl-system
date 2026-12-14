@@ -3,17 +3,20 @@
 import { prisma } from '@/lib/prisma'
 import { recalcAbsorbForDriverDay } from '@/lib/utils/towingAbsorb'
 import { towingWageUpdates, type DayJob, type TowingWageUpdate } from '@/lib/utils/towingDailyWage'
+import { getPairedSize } from '@/types/job'
 
 const DAY_JOB_SELECT = {
   id: true,
   driverId: true,
   jobDate: true,
   jobType: true,
+  size: true,
   isCancelled: true,
   clearStatus: true,
   isTowingAbsorbed: true,
   driverWage: true,
   pairLinkAsSecondary: { select: { id: true } },
+  pairLinkAsPrimary: { select: { id: true } },
 } as const
 
 type DayJobRow = {
@@ -21,14 +24,34 @@ type DayJobRow = {
   driverId: string | null
   jobDate: Date
   jobType: string
+  size: string | null
   isCancelled: boolean
   clearStatus: boolean
   isTowingAbsorbed: boolean
   driverWage: { toString(): string } | null
   pairLinkAsSecondary: { id: string } | null
+  pairLinkAsPrimary: { id: string } | null
 }
 
-const toDayJob = (r: DayJobRow): DayJob => ({
+/** อัตราค่าเที่ยวทอยตู้ต่อ size (ทอยตู้ไม่ผูกโรงงาน → factoryLocationId null) */
+type TowingRates = Map<string, number>
+
+async function loadTowingRates(): Promise<TowingRates> {
+  const rates = await prisma.rateDriverWage.findMany({
+    where: { jobType: 'towing', factoryLocationId: null },
+    select: { size: true, driverWage: true },
+  })
+  return new Map(rates.map((r) => [r.size, Number(r.driverWage)]))
+}
+
+/** ใบที่ถือยอดของคู่ใช้อัตราคู่ (2x20DC) แม้ size ใน DB ยังเป็น 20DC — เหมือน prefill-rates */
+function tableWageOf(r: DayJobRow, rates: TowingRates): number | null {
+  if (r.jobType !== 'towing' || !r.size) return null
+  const size = r.pairLinkAsPrimary ? getPairedSize(r.size) ?? r.size : r.size
+  return rates.get(size) ?? null
+}
+
+const toDayJob = (r: DayJobRow, rates: TowingRates): DayJob => ({
   id: r.id,
   jobType: r.jobType,
   isCancelled: r.isCancelled,
@@ -36,13 +59,14 @@ const toDayJob = (r: DayJobRow): DayJob => ({
   isTowingAbsorbed: r.isTowingAbsorbed,
   isPairSecondary: !!r.pairLinkAsSecondary,
   driverWage: r.driverWage === null ? null : Number(r.driverWage),
+  tableWage: tableWageOf(r, rates),
 })
 
 /** jobDate เป็น @db.Date (เที่ยงคืน UTC) — ใช้ส่วนวันที่ของ ISO เป็น key */
 const dayKey = (driverId: string, jobDate: Date) =>
   `${driverId}|${jobDate.toISOString().slice(0, 10)}`
 
-/** update แยกตามค่า — ค่าเที่ยวมีแค่ 100/150 จึงได้ไม่เกิน 2 query */
+/** update แยกตามค่า — ค่าเที่ยวมีไม่กี่ค่า (100 + อัตราตามตาราง) จึงได้ไม่กี่ query */
 async function applyUpdates(updates: TowingWageUpdate[]): Promise<void> {
   if (updates.length === 0) return
   const byWage = new Map<number, string[]>()
@@ -60,22 +84,28 @@ export async function recalcTowingWageForDriverDay(
   jobDate: Date | null | undefined
 ): Promise<TowingWageUpdate[]> {
   if (!driverId || !jobDate) return []
-  const rows = await prisma.job.findMany({ where: { driverId, jobDate }, select: DAY_JOB_SELECT })
-  const updates = towingWageUpdates(rows.map(toDayJob))
+  const [rows, rates] = await Promise.all([
+    prisma.job.findMany({ where: { driverId, jobDate }, select: DAY_JOB_SELECT }),
+    loadTowingRates(),
+  ])
+  const updates = towingWageUpdates(rows.map((r) => toDayJob(r, rates)))
   await applyUpdates(updates)
   return updates
 }
 
 /** คนขับ+วันที่ทุกคู่ในช่วง [start, end) ที่มีทอยตู้ */
 export async function recalcTowingWagesForRange(start: Date, end: Date): Promise<TowingWageUpdate[]> {
-  const rows = await prisma.job.findMany({
-    where: { jobDate: { gte: start, lt: end }, driverId: { not: null } },
-    select: DAY_JOB_SELECT,
-  })
+  const [rows, rates] = await Promise.all([
+    prisma.job.findMany({
+      where: { jobDate: { gte: start, lt: end }, driverId: { not: null } },
+      select: DAY_JOB_SELECT,
+    }),
+    loadTowingRates(),
+  ])
   const groups = new Map<string, DayJob[]>()
   for (const r of rows) {
     const key = dayKey(r.driverId!, r.jobDate)
-    groups.set(key, [...(groups.get(key) ?? []), toDayJob(r)])
+    groups.set(key, [...(groups.get(key) ?? []), toDayJob(r, rates)])
   }
   const updates = [...groups.values()].flatMap(towingWageUpdates)
   await applyUpdates(updates)

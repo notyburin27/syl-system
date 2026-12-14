@@ -15,7 +15,7 @@
  * logic การคำนวณลอกมาจาก app/api/jobs/prefill-rates/route.ts ทุกบรรทัด:
  *   income     = rate_income.income + fuel surcharge ตามราคาน้ำมัน ณ วันที่งาน
  *   driverWage = rate_driver_wage.driverWage (towingHeavy ไม่ผูกกับโรงงาน)
- *   ทอยตู้ (towing) ข้ามค่าเที่ยว — คิดจากงานในวัน (lib/utils/towingDailyWage.ts) ไม่ใช่ตาราง
+ *   ทอยตู้ (towing) ข้ามค่าเที่ยว — คิดตามงานในวัน: 100 หรืออัตราตามตาราง (lib/utils/towingDailyWage.ts)
  *
  * ข้าม jobType advance/noJob และงานที่ isCancelled — ไม่มีอัตราค่าขนส่ง
  */
@@ -217,7 +217,7 @@ async function main() {
       fixes.push({ field: 'income', from: Number(job.income), to: expInc });
     }
 
-    // ทอยตู้ไม่ใช้ตารางอัตรา — ห้าม "แก้" ค่าเที่ยวที่ระบบคำนวณตามงานในวันกลับเป็นค่าในตาราง
+    // ทอยตู้คิดตามงานในวัน (100 หรืออัตราตามตาราง) — ห้าม "แก้" ค่าที่ระบบคำนวณกลับเป็นค่าในตาราง
     const expWage = job.jobType === 'towing' ? undefined : expectedWage(job);
     if (expWage === undefined) {
       // ข้าม

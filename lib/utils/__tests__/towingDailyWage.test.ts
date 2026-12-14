@@ -4,7 +4,6 @@ import {
   computeTowingWages,
   towingWageUpdates,
   TOWING_WAGE_SINGLE,
-  TOWING_WAGE_MULTI,
   type DayJob,
 } from '../towingDailyWage'
 
@@ -17,13 +16,13 @@ const job = (over: Partial<DayJob> = {}): DayJob => ({
   isTowingAbsorbed: false,
   isPairSecondary: false,
   driverWage: null,
+  tableWage: 180,
   ...over,
 })
 const run = (over: Partial<DayJob> = {}) => job({ jobType: 'outbound', ...over })
 
-test('ค่าคงที่ 100 / 150', () => {
+test('ค่าคงที่ 100', () => {
   assert.equal(TOWING_WAGE_SINGLE, 100)
-  assert.equal(TOWING_WAGE_MULTI, 150)
 })
 
 test('มีงานวิ่ง + ทอย 1 เที่ยว → 100', () => {
@@ -32,17 +31,39 @@ test('มีงานวิ่ง + ทอย 1 เที่ยว → 100', () 
   assert.deepEqual([...m], [[t.id, 100]])
 })
 
-test('มีงานวิ่ง + ทอย 2 เที่ยว → ทั้งสองใบ 150', () => {
+test('มีงานวิ่ง + ทอย 2 เที่ยว → แต่ละใบได้อัตราตามตารางของตัวเอง', () => {
   const t1 = job()
-  const t2 = job()
+  const t2 = job({ tableWage: 150 })
   const m = computeTowingWages([run(), t1, t2])
-  assert.equal(m.get(t1.id), 150)
+  assert.equal(m.get(t1.id), 180)
   assert.equal(m.get(t2.id), 150)
 })
 
-test('ไม่มีงานวิ่ง + ทอย 1 เที่ยว → 150', () => {
+test('ไม่มีงานวิ่ง + ทอย 1 เที่ยว → อัตราตามตาราง', () => {
   const t = job()
-  assert.equal(computeTowingWages([t]).get(t.id), 150)
+  assert.equal(computeTowingWages([t]).get(t.id), 180)
+})
+
+test('ตู้ 20 ตารางให้ 100 → ทอยหลายเที่ยวยังได้ 100', () => {
+  const t1 = job({ tableWage: 100 })
+  const t2 = job({ tableWage: 100 })
+  const m = computeTowingWages([run(), t1, t2])
+  assert.equal(m.get(t1.id), 100)
+  assert.equal(m.get(t2.id), 100)
+})
+
+test('ไม่มีอัตราในตาราง + ไม่เข้าเงื่อนไข 100 → ไม่อยู่ใน map (คงค่าเดิม)', () => {
+  const t1 = job({ tableWage: null })
+  const t2 = job()
+  const m = computeTowingWages([t1, t2])
+  assert.equal(m.has(t1.id), false)
+  assert.equal(m.get(t2.id), 180)
+  assert.deepEqual(towingWageUpdates([job({ tableWage: null, driverWage: 100 })]), [])
+})
+
+test('ไม่มีอัตราในตาราง แต่มีงานวิ่ง + ทอย 1 เที่ยว → ยัง 100', () => {
+  const t = job({ tableWage: null })
+  assert.equal(computeTowingWages([run(), t]).get(t.id), 100)
 })
 
 test('flatbed และ mill นับเป็นงานวิ่ง', () => {
@@ -56,19 +77,19 @@ test('towingHeavy ไม่นับเป็นงานและไม่ไ�
   const h = job({ jobType: 'towingHeavy' })
   const t = job()
   const m = computeTowingWages([h, t])
-  assert.equal(m.get(t.id), 150)
+  assert.equal(m.get(t.id), 180)
   assert.equal(m.has(h.id), false)
 })
 
 test('advance/noJob ไม่นับเป็นงาน', () => {
   const t = job()
   const m = computeTowingWages([job({ jobType: 'advance' }), job({ jobType: 'noJob' }), t])
-  assert.equal(m.get(t.id), 150)
+  assert.equal(m.get(t.id), 180)
 })
 
 test('งานวิ่งที่ยกเลิกไม่นับเป็นงาน', () => {
   const t = job()
-  assert.equal(computeTowingWages([run({ isCancelled: true }), t]).get(t.id), 150)
+  assert.equal(computeTowingWages([run({ isCancelled: true }), t]).get(t.id), 180)
 })
 
 test('ทอยที่ยกเลิกไม่นับเป็นเที่ยวและไม่อยู่ใน map', () => {
@@ -98,7 +119,7 @@ test('ใบรองของคู่ไม่นับ — คู่ 2x20 น
 test('ใบเคลียร์แล้วนับแต่ไม่อยู่ใน updates', () => {
   const cleared = job({ clearStatus: true, driverWage: 100 })
   const t = job()
-  assert.deepEqual(towingWageUpdates([run(), cleared, t]), [{ id: t.id, driverWage: 150 }])
+  assert.deepEqual(towingWageUpdates([run(), cleared, t]), [{ id: t.id, driverWage: 180 }])
 })
 
 test('updates ข้ามใบที่ค่าเท่าเดิม', () => {
